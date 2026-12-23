@@ -11,7 +11,7 @@
  *   when set, falling back to `NEXT_PUBLIC_API_URL` for local runs.
  */
 
-import type { components } from "@/types/api";
+import type { components, operations } from "@/types/api";
 
 export type HealthResponse = components["schemas"]["HealthResponse"];
 export type CategoryOut = components["schemas"]["CategoryOut"];
@@ -21,6 +21,9 @@ export type ImageOut = components["schemas"]["ImageOut"];
 export type PlaceSummary = components["schemas"]["PlaceSummary"];
 export type PlaceDetail = components["schemas"]["PlaceDetail"];
 export type PlaceList = components["schemas"]["PlaceList"];
+export type PlacesQuery = NonNullable<
+  operations["list_places_api_v1_places_get"]["parameters"]["query"]
+>;
 
 const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -55,8 +58,14 @@ export function getHealth(): Promise<HealthResponse> {
   return apiFetch<HealthResponse>("/api/v1/health");
 }
 
-export function getPlaces(params?: { limit?: number; offset?: number }): Promise<PlaceList> {
+export function getPlaces(params?: PlacesQuery): Promise<PlaceList> {
   const search = new URLSearchParams();
+  if (params?.q) search.set("q", params.q);
+  if (params?.category) search.set("category", params.category);
+  if (params?.region) search.set("region", params.region);
+  if (params?.month !== undefined && params?.month !== null) {
+    search.set("month", String(params.month));
+  }
   if (params?.limit !== undefined) search.set("limit", String(params.limit));
   if (params?.offset !== undefined) search.set("offset", String(params.offset));
   const qs = search.toString();

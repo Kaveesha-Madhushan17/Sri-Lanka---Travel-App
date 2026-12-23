@@ -281,6 +281,14 @@ export interface operations {
     list_places_api_v1_places_get: {
         parameters: {
             query?: {
+                /** @description Full-text search query across name, descriptions and tags */
+                q?: string | null;
+                /** @description Filter by category slug (e.g. beach) */
+                category?: string | null;
+                /** @description Filter by region slug (e.g. east-coast) */
+                region?: string | null;
+                /** @description Filter by travel month (1–12) using region best_months */
+                month?: number | null;
                 limit?: number;
                 offset?: number;
             };
