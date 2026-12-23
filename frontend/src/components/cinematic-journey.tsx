@@ -538,8 +538,18 @@ export function CinematicJourney() {
 
               {/* Desktop Split Movie-Poster Lockup (md+):
                   Left flank = "Discover", Center 36% = 100% UNOBSTRUCTED Lion Face, Right flank = "Sri Lanka" */}
-              <div className="hidden flex-1 items-center justify-between md:grid md:grid-cols-12 md:gap-4">
-                {/* Left Gate: "Discover" */}
+              <div className="relative hidden flex-1 items-center justify-between md:grid md:grid-cols-12 md:gap-4">
+                {/* Seamless soft ambient dark spotlight behind left & right flanks (no hard box edges!) */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-x-10 inset-y-0 -z-10"
+                  style={{
+                    background:
+                      "radial-gradient(ellipse 30% 42% at 17% 50%, rgba(0,0,0,0.62) 0%, transparent 72%), radial-gradient(ellipse 30% 42% at 83% 50%, rgba(0,0,0,0.62) 0%, transparent 72%)",
+                  }}
+                />
+
+                {/* Left Gate: Luminous Golden "Discover" */}
                 <motion.div
                   style={{ x: leftGateX, opacity: gateOpacity }}
                   initial={{ opacity: 0, x: -28 }}
@@ -548,20 +558,23 @@ export function CinematicJourney() {
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                   className="col-span-4 flex flex-col items-end pr-4 text-right will-change-transform lg:pr-8"
                 >
-                  <span className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-200 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                  <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/50 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-200 shadow-md backdrop-blur-sm">
                     <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
                     The Lion Gate · Sigiriya
                   </span>
-                  <h1 className="font-display text-[clamp(3rem,2.2rem+3.4vw,5.4rem)] font-normal italic leading-[0.95] tracking-tight text-amber-200 drop-shadow-[0_8px_32px_rgba(0,0,0,0.95)]">
+                  <h1 className="bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 bg-clip-text pb-1 font-display text-[clamp(3.3rem,2.4rem+3.8vw,6rem)] font-semibold italic leading-[0.98] tracking-tight text-transparent drop-shadow-[0_6px_26px_rgba(0,0,0,0.95)] [filter:drop-shadow(0_0_22px_rgba(251,191,36,0.45))]">
                     Discover
                   </h1>
-                  <span className="mt-3 h-px w-20 bg-gradient-to-l from-amber-300/80 to-transparent" aria-hidden="true" />
+                  <span
+                    className="mt-2.5 h-[2px] w-28 rounded-full bg-gradient-to-l from-amber-400 via-amber-200 to-transparent shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                    aria-hidden="true"
+                  />
                 </motion.div>
 
                 {/* Center 4 columns left 100% empty so the Lion's eyes, nose, mane & mouth shine unobstructed */}
                 <div className="col-span-4" aria-hidden="true" />
 
-                {/* Right Gate: "Sri Lanka" + Sinhala/Tamil */}
+                {/* Right Gate: Luminous White "Sri Lanka" + Sinhala/Tamil */}
                 <motion.div
                   style={{ x: rightGateX, opacity: gateOpacity }}
                   initial={{ opacity: 0, x: 28 }}
@@ -570,14 +583,18 @@ export function CinematicJourney() {
                   transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                   className="col-span-4 flex flex-col items-start pl-4 text-left will-change-transform lg:pl-8"
                 >
-                  <span className="mb-2 text-[10px] font-semibold uppercase tracking-[0.26em] text-white/85 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                  <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/50 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/95 shadow-md backdrop-blur-sm">
                     Pearl of the Indian Ocean
                   </span>
-                  <span className="font-display text-[clamp(3rem,2.2rem+3.4vw,5.4rem)] font-semibold leading-[0.95] tracking-tight text-white drop-shadow-[0_8px_32px_rgba(0,0,0,0.95)]">
+                  <span className="font-display text-[clamp(3.3rem,2.4rem+3.8vw,6rem)] font-bold leading-[0.98] tracking-tight text-white [text-shadow:0_6px_28px_rgba(0,0,0,0.98),0_0_32px_rgba(251,191,36,0.38)]">
                     Sri Lanka
                   </span>
+                  <span
+                    className="mt-2.5 h-[2px] w-28 rounded-full bg-gradient-to-r from-amber-400 via-white/80 to-transparent shadow-[0_0_12px_rgba(251,191,36,0.65)]"
+                    aria-hidden="true"
+                  />
                   {/* tracking-normal preserves exact Sinhala & Tamil ligature shaping */}
-                  <p className="mt-3 text-base font-medium tracking-normal text-white/95 drop-shadow-[0_3px_14px_rgba(0,0,0,0.95)] lg:text-lg">
+                  <p className="mt-2.5 rounded-full bg-black/40 px-3.5 py-1 text-sm font-medium tracking-normal text-amber-100 backdrop-blur-sm lg:text-base">
                     ශ්‍රී ලංකාව · இலங்கை
                   </p>
                 </motion.div>
