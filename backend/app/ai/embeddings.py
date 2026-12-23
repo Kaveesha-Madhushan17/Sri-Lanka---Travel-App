@@ -1,0 +1,97 @@
+"""Embeddings module using Gemini's `gemini-embedding-001` (Matryoshka 768-d vectors).
+
+Swappable: if you switch embedding providers later, only this module changes.
+"""
+
+from typing import Literal
+
+import httpx
+
+from app.core.config import settings
+
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+
+class EmbeddingError(Exception):
+    """Raised when generating embeddings fails or GEMINI_API_KEY is missing."""
+
+
+async def embed_text(
+    text: str,
+    task_type: Literal["RETRIEVAL_QUERY", "RETRIEVAL_DOCUMENT"] = "RETRIEVAL_QUERY",
+) -> list[float]:
+    """Generate a single 768-dimensional embedding vector for a query or chunk."""
+    if not settings.gemini_api_key:
+        raise EmbeddingError(
+            "GEMINI_API_KEY is not configured. Add it to .env to enable AI search and chat."
+        )
+
+    model = settings.gemini_embedding_model
+    url = f"{GEMINI_API_BASE}/models/{model}:embedContent"
+    payload = {
+        "model": f"models/{model}",
+        "content": {"parts": [{"text": text}]},
+        "taskType": task_type,
+        "outputDimensionality": settings.embedding_dimensions,
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            res = await client.post(
+                url,
+                params={"key": settings.gemini_api_key},
+                json=payload,
+            )
+            if res.status_code != 200:
+                detail = res.json().get("error", {}).get("message", res.text)
+                raise EmbeddingError(f"Gemini embedding error ({res.status_code}): {detail}")
+            values = res.json()["embedding"]["values"]
+            return [float(v) for v in values]
+    except EmbeddingError:
+        raise
+    except (httpx.HTTPError, KeyError, ValueError) as exc:
+        raise EmbeddingError(f"Embedding request failed: {exc}") from exc
+
+
+async def embed_documents(texts: list[str], batch_size: int = 20) -> list[list[float]]:
+    """Batch-embed many document chunks efficiently for scripts/embed.py."""
+    if not texts:
+        return []
+    if not settings.gemini_api_key:
+        raise EmbeddingError("GEMINI_API_KEY is not configured.")
+
+    model = settings.gemini_embedding_model
+    url = f"{GEMINI_API_BASE}/models/{model}:batchEmbedContents"
+    all_vectors: list[list[float]] = []
+
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            for start in range(0, len(texts), batch_size):
+                batch = texts[start : start + batch_size]
+                payload = {
+                    "requests": [
+                        {
+                            "model": f"models/{model}",
+                            "content": {"parts": [{"text": t}]},
+                            "taskType": "RETRIEVAL_DOCUMENT",
+                            "outputDimensionality": settings.embedding_dimensions,
+                        }
+                        for t in batch
+                    ]
+                }
+                res = await client.post(
+                    url,
+                    params={"key": settings.gemini_api_key},
+                    json=payload,
+                )
+                if res.status_code != 200:
+                    detail = res.json().get("error", {}).get("message", res.text)
+                    raise EmbeddingError(f"Gemini batch embed error ({res.status_code}): {detail}")
+                embeddings = res.json()["embeddings"]
+                all_vectors.extend([[float(v) for v in item["values"]] for item in embeddings])
+    except EmbeddingError:
+        raise
+    except (httpx.HTTPError, KeyError, ValueError) as exc:
+        raise EmbeddingError(f"Batch embedding request failed: {exc}") from exc
+
+    return all_vectors

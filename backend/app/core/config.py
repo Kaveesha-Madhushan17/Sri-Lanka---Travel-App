@@ -42,6 +42,25 @@ class Settings(BaseSettings):
     cloudinary_api_key: str = ""
     cloudinary_api_secret: str = ""
 
+    # --- AI / RAG (Phase 5) ---
+    llm_provider: str = "gemini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_embedding_model: str = "gemini-embedding-001"
+    embedding_dimensions: int = 768
+
+    # Vector Store: "pgvector" (PostgreSQL, default) or "pinecone" (Cloud Vector DB)
+    vector_store: str = "pgvector"
+    pinecone_api_key: str = ""
+    pinecone_index_name: str = "tour-sri"
+    pinecone_index_host: str = ""  # optional; auto-resolved from index name if empty
+    pinecone_namespace: str = "tour-sri"
+
+    # Hybrid RAG (Corrective RAG) settings
+    rag_top_k: int = 5
+    rag_similarity_threshold: float = 0.64
+    rag_web_fallback_enabled: bool = True
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
@@ -57,6 +76,14 @@ class Settings(BaseSettings):
     @property
     def google_oauth_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def ai_configured(self) -> bool:
+        return bool(self.gemini_api_key)
+
+    @property
+    def pinecone_configured(self) -> bool:
+        return bool(self.pinecone_api_key and (self.pinecone_index_host or self.pinecone_index_name))
 
 
 @lru_cache

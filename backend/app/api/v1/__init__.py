@@ -2,7 +2,17 @@
 
 from fastapi import APIRouter
 
-from app.api.v1.routers import admin, auth, favourites, health, places, practical, taxonomy, weather
+from app.api.v1.routers import (
+    admin,
+    auth,
+    chat,
+    favourites,
+    health,
+    places,
+    practical,
+    taxonomy,
+    weather,
+)
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -13,3 +23,4 @@ api_router.include_router(weather.router)
 api_router.include_router(auth.router)
 api_router.include_router(favourites.router)
 api_router.include_router(admin.router)
+api_router.include_router(chat.router)

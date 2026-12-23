@@ -33,6 +33,21 @@ export type ArticleCreateIn = components["schemas"]["ArticleCreateIn"];
 export type ArticleUpdateIn = components["schemas"]["ArticleUpdateIn"];
 export type RouteCreateIn = components["schemas"]["RouteCreateIn"];
 export type RouteUpdateIn = components["schemas"]["RouteUpdateIn"];
+export type ChatStatusOut = components["schemas"]["ChatStatusOut"];
+
+export type ChatSource = {
+  title: string;
+  url: string;
+  source_type: string;
+  score: number | null;
+  external: boolean;
+};
+
+export type ChatMeta = {
+  mode: "verified_db" | "web_search" | "no_data";
+  vector_store: string;
+  sources: ChatSource[];
+};
 
 export type PlacesQuery = NonNullable<
   operations["list_places_api_v1_places_get"]["parameters"]["query"]
@@ -317,4 +332,71 @@ export function adminUploadImage(params: {
     method: "POST",
     body: form,
   });
+}
+
+// --- AI Concierge (Phase 5 RAG + SSE Streaming) ---
+
+export function getChatStatus(): Promise<ChatStatusOut> {
+  return apiFetch<ChatStatusOut>("/api/v1/chat/status");
+}
+
+export async function streamChatAnswer(
+  question: string,
+  options: {
+    vectorStore?: "pgvector" | "pinecone";
+    onMeta: (meta: ChatMeta) => void;
+    onToken: (text: string) => void;
+    onError: (detail: string) => void;
+    onDone: () => void;
+  },
+): Promise<void> {
+  const res = await fetch(`${PUBLIC_API_URL}/api/v1/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({
+      question,
+      vector_store: options.vectorStore,
+    }),
+  });
+
+  if (!res.ok || !res.body) {
+    options.onError(`Chat request failed (HTTP ${res.status}).`);
+    return;
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  const processBlock = (block: string) => {
+    let eventName = "";
+    let dataStr = "";
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) eventName = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+    }
+    if (!eventName || !dataStr) return;
+    try {
+      const parsed = JSON.parse(dataStr);
+      if (eventName === "meta") options.onMeta(parsed as ChatMeta);
+      else if (eventName === "token" && typeof parsed.text === "string") options.onToken(parsed.text);
+      else if (eventName === "error") options.onError(parsed.detail ?? "AI error occurred.");
+      else if (eventName === "done") options.onDone();
+    } catch {
+      // ignore partial/malformed frame
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      if (block.trim()) processBlock(block);
+    }
+  }
+  if (buffer.trim()) processBlock(buffer);
 }
