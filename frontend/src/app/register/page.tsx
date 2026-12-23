@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { useToast } from "@/components/toast-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, registerUser } from "@/lib/api/client";
@@ -13,6 +14,7 @@ import { ApiError, registerUser } from "@/lib/api/client";
 export default function RegisterPage() {
   const router = useRouter();
   const { setUserDirect } = useAuth();
+  const { success, error: toastError } = useToast();
 
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -33,9 +35,12 @@ export default function RegisterPage() {
         country: country.trim() || undefined,
       });
       await setUserDirect(user);
+      success(`Welcome to Tour Sri, ${user.display_name}!`, "Your account is ready.");
       router.push("/my-trips");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Registration failed.");
+      const msg = err instanceof ApiError ? err.message : "Registration failed.";
+      setError(msg);
+      toastError("Registration failed", msg);
     } finally {
       setSubmitting(false);
     }

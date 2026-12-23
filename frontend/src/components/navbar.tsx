@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Heart, LogOut, Menu, Shield, User, X } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { useToast } from "@/components/toast-provider";
 import { Button } from "@/components/ui/button";
 
 export const NAV_LINKS = [
@@ -23,11 +24,13 @@ export const NAV_LINKS = [
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const { user, loading, logout } = useAuth();
+  const { info } = useToast();
   const router = useRouter();
 
   async function handleLogout() {
     await logout();
     setOpen(false);
+    info("Signed out", "See you again on Tour Sri.");
     router.push("/");
   }
 

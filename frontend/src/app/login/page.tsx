@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { useToast } from "@/components/toast-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -19,6 +20,7 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { setUserDirect } = useAuth();
+  const { success, error: toastError } = useToast();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,10 +41,13 @@ function LoginForm() {
     try {
       const user = await loginUser({ email, password });
       await setUserDirect(user);
+      success(`Welcome back, ${user.display_name}!`, "You are now signed in.");
       const nextPath = searchParams.get("next");
       router.push(nextPath && nextPath.startsWith("/") ? nextPath : "/my-trips");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Login failed. Please try again.");
+      const msg = err instanceof ApiError ? err.message : "Login failed. Please try again.";
+      setError(msg);
+      toastError("Sign in failed", msg);
     } finally {
       setSubmitting(false);
     }

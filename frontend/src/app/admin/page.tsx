@@ -4,10 +4,11 @@
 //   2. Manage Places, Foods, Articles, and Travel Routes (Create / Toggle / Delete)
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, ImageUp, Plus, Shield, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, CheckCircle2, ImageUp, Plus, Shield, Trash2 } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { useToast } from "@/components/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +46,7 @@ type Tab = "images" | "places" | "foods" | "articles" | "routes";
 
 export default function AdminPage() {
   const { user, loading } = useAuth();
+  const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [tab, setTab] = useState<Tab>("images");
 
   const [places, setPlaces] = useState<AdminPlaceOut[]>([]);
@@ -58,12 +60,31 @@ export default function AdminPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Image upload state
+  // Image upload + Before/After comparison state
   const [ownerType, setOwnerType] = useState<ImageOwnerType>("place");
   const [ownerId, setOwnerId] = useState<string>("");
   const [altText, setAltText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
+  const [lastComparison, setLastComparison] = useState<{
+    ownerKey: string;
+    label: string;
+    beforeUrl: string | null;
+    afterUrl: string;
+  } | null>(null);
   const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Generate & clean up a temporary browser preview URL when the admin selects a local file.
+  useEffect(() => {
+    if (!file) {
+      setLocalPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setLocalPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
   // Create forms state
   const [placeForm, setPlaceForm] = useState({
@@ -152,14 +173,17 @@ export default function AdminPage() {
     }
   }, [user, loadAll]);
 
-  function notify(msg: string) {
+  function notify(title: string, description?: string) {
     setErrorMsg(null);
-    setStatusMsg(msg);
+    setStatusMsg(description ? `${title} — ${description}` : title);
+    toastSuccess(title, description);
   }
 
   function fail(err: unknown) {
+    const msg = err instanceof ApiError ? err.message : "Action failed.";
     setStatusMsg(null);
-    setErrorMsg(err instanceof ApiError ? err.message : "Action failed.");
+    setErrorMsg(msg);
+    toastError("Action failed", msg);
   }
 
   // Pick selectable items for the current ownerType in the Image Upload tab
@@ -171,6 +195,9 @@ export default function AdminPage() {
         : articles.map((a) => ({ id: a.id, label: a.title, image: a.cover_image_url }));
 
   const selectedOwner = ownerOptions.find((o) => String(o.id) === ownerId) ?? ownerOptions[0];
+  const currentOwnerKey = selectedOwner ? `${ownerType}:${selectedOwner.id}` : "";
+  const activeComparison =
+    lastComparison && lastComparison.ownerKey === currentOwnerKey ? lastComparison : null;
 
   function handleOwnerTypeChange(nextType: ImageOwnerType) {
     setOwnerType(nextType);
@@ -182,9 +209,12 @@ export default function AdminPage() {
   async function handleImageUpload(e: React.FormEvent) {
     e.preventDefault();
     if (!file || !selectedOwner) {
-      setErrorMsg("Please choose an item and select an image file (JPEG, PNG, or WebP).");
+      const msg = "Please choose an item and select an image file (JPEG, PNG, or WebP).";
+      setErrorMsg(msg);
+      toastError("Missing image", msg);
       return;
     }
+    const previousUrl = selectedOwner.image ?? null;
     setUploading(true);
     setErrorMsg(null);
     setStatusMsg(null);
@@ -196,10 +226,22 @@ export default function AdminPage() {
         altText: altText.trim() || selectedOwner.label,
         replaceExisting: true,
       });
+      setLastComparison({
+        ownerKey: `${ownerType}:${selectedOwner.id}`,
+        label: selectedOwner.label,
+        beforeUrl: previousUrl,
+        afterUrl: uploaded.url,
+      });
       setFile(null);
       setAltText("");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       await loadAll();
-      notify(`Uploaded to Cloudinary! New image saved for "${selectedOwner.label}" (${uploaded.url}).`);
+      notify(
+        "Photo uploaded successfully!",
+        `Replaced image for "${selectedOwner.label}" via Cloudinary.`,
+      );
     } catch (err) {
       fail(err);
     } finally {
@@ -458,6 +500,7 @@ export default function AdminPage() {
                     Choose image file (JPEG, PNG, WebP — max 5 MB)
                   </label>
                   <input
+                    ref={fileInputRef}
                     id="img-file"
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -475,27 +518,106 @@ export default function AdminPage() {
             </CardContent>
           </Card>
 
-          {/* Current image preview */}
+          {/* Side-by-side Previous vs New/Uploaded Image Comparison */}
           <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">
-                Current image: {selectedOwner?.label ?? "None selected"}
-              </CardTitle>
+            <CardHeader className="pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-lg">
+                  Image Comparison: {selectedOwner?.label ?? "None selected"}
+                </CardTitle>
+                {activeComparison && !localPreviewUrl && (
+                  <Badge variant="default">Updated on Cloudinary</Badge>
+                )}
+                {localPreviewUrl && <Badge variant="secondary">Preview ready</Badge>}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Compare the previous image with your newly selected or uploaded photo side by side.
+              </p>
             </CardHeader>
-            <CardContent className="space-y-3">
-              {selectedOwner?.image ? (
-                <>
-                  <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border bg-muted">
-                    <img
-                      src={selectedOwner.image}
-                      alt={selectedOwner.label}
-                      className="h-full w-full object-cover"
-                    />
+            <CardContent className="space-y-4">
+              {(() => {
+                // Case 1: Admin just picked a new local file (before clicking upload)
+                // -> Left = Current live image, Right = Local preview ready to upload
+                // Case 2: Admin just uploaded a photo for this item
+                // -> Left = Previous image (before upload), Right = Newly uploaded Cloudinary image
+                // Case 3: Default browsing
+                // -> Left = Current live image, Right = Placeholder prompt to pick a file
+                const beforeUrl = localPreviewUrl
+                  ? (selectedOwner?.image ?? null)
+                  : activeComparison
+                    ? activeComparison.beforeUrl
+                    : (selectedOwner?.image ?? null);
+
+                const afterUrl = localPreviewUrl
+                  ? localPreviewUrl
+                  : activeComparison
+                    ? activeComparison.afterUrl
+                    : null;
+
+                const beforeLabel =
+                  activeComparison && !localPreviewUrl ? "Previous image (Before)" : "Current image";
+                const afterLabel = localPreviewUrl
+                  ? "New photo (Ready to upload)"
+                  : activeComparison
+                    ? "Uploaded photo (After · Live)"
+                    : "New photo";
+
+                return (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {/* Before / Current */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          {beforeLabel}
+                        </span>
+                      </div>
+                      <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border bg-muted">
+                        {beforeUrl ? (
+                          <img
+                            src={beforeUrl}
+                            alt={`Previous image of ${selectedOwner?.label ?? "item"}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
+                            No previous image
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* After / New preview */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-primary">
+                          <ArrowRight className="h-3.5 w-3.5" />
+                          {afterLabel}
+                        </span>
+                      </div>
+                      <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border-2 border-dashed border-primary/40 bg-accent/25">
+                        {afterUrl ? (
+                          <img
+                            src={afterUrl}
+                            alt={`New image of ${selectedOwner?.label ?? "item"}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full flex-col items-center justify-center gap-1 p-3 text-center text-xs text-muted-foreground">
+                            <ImageUp className="h-5 w-5 text-primary/60" />
+                            <span>Select an image on the left to preview before uploading</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <p className="break-all text-xs text-muted-foreground">{selectedOwner.image}</p>
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">No image currently set.</p>
+                );
+              })()}
+
+              {selectedOwner?.image && (
+                <p className="break-all rounded-md bg-muted/60 px-3 py-2 text-[11px] text-muted-foreground">
+                  <span className="font-semibold text-foreground">Active URL:</span>{" "}
+                  {selectedOwner.image}
+                </p>
               )}
             </CardContent>
           </Card>
@@ -609,9 +731,16 @@ export default function AdminPage() {
                     size="sm"
                     variant="outline"
                     onClick={async () => {
-                      await adminUpdatePlace(p.id, { is_published: !p.is_published });
-                      await loadAll();
-                      notify(`Updated publish status for ${p.name}.`);
+                      try {
+                        await adminUpdatePlace(p.id, { is_published: !p.is_published });
+                        await loadAll();
+                        toastInfo(
+                          p.is_published ? "Moved to Draft" : "Place Published",
+                          `${p.name} is now ${p.is_published ? "hidden from public" : "live"}.`,
+                        );
+                      } catch (err) {
+                        fail(err);
+                      }
                     }}
                   >
                     {p.is_published ? "Published" : "Draft"}
@@ -622,9 +751,13 @@ export default function AdminPage() {
                     variant="ghost"
                     className="text-red-700"
                     onClick={async () => {
-                      await adminDeletePlace(p.id);
-                      await loadAll();
-                      notify(`Deleted ${p.name}.`);
+                      try {
+                        await adminDeletePlace(p.id);
+                        await loadAll();
+                        notify("Place deleted", `${p.name} was removed.`);
+                      } catch (err) {
+                        fail(err);
+                      }
                     }}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -708,9 +841,13 @@ export default function AdminPage() {
                   variant="ghost"
                   className="text-red-700"
                   onClick={async () => {
-                    await adminDeleteFood(f.id);
-                    await loadAll();
-                    notify(`Deleted ${f.name}.`);
+                    try {
+                      await adminDeleteFood(f.id);
+                      await loadAll();
+                      notify("Food deleted", `${f.name} was removed.`);
+                    } catch (err) {
+                      fail(err);
+                    }
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -790,9 +927,13 @@ export default function AdminPage() {
                   variant="ghost"
                   className="text-red-700"
                   onClick={async () => {
-                    await adminDeleteArticle(a.id);
-                    await loadAll();
-                    notify(`Deleted ${a.title}.`);
+                    try {
+                      await adminDeleteArticle(a.id);
+                      await loadAll();
+                      notify("Article deleted", `${a.title} was removed.`);
+                    } catch (err) {
+                      fail(err);
+                    }
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
@@ -893,9 +1034,13 @@ export default function AdminPage() {
                   variant="ghost"
                   className="text-red-700"
                   onClick={async () => {
-                    await adminDeleteRoute(r.id);
-                    await loadAll();
-                    notify(`Deleted route ${r.from_location} → ${r.to_location}.`);
+                    try {
+                      await adminDeleteRoute(r.id);
+                      await loadAll();
+                      notify("Route deleted", `${r.from_location} → ${r.to_location} removed.`);
+                    } catch (err) {
+                      fail(err);
+                    }
                   }}
                 >
                   <Trash2 className="h-4 w-4" />

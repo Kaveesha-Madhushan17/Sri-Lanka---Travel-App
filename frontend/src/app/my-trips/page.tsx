@@ -6,11 +6,13 @@ import { Compass, Heart, Trash2 } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
 import { PlaceCard } from "@/components/place-card";
+import { useToast } from "@/components/toast-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
 export default function MyTripsPage() {
   const { user, loading, favourites, toggleFavourite } = useAuth();
+  const { info, error } = useToast();
 
   if (loading) {
     return (
@@ -93,7 +95,14 @@ export default function MyTripsPage() {
                   variant="ghost"
                   size="sm"
                   className="self-end text-xs text-muted-foreground hover:text-red-700"
-                  onClick={() => toggleFavourite(place.id)}
+                  onClick={async () => {
+                    try {
+                      await toggleFavourite(place.id);
+                      info("Removed from My Trips", `${place.name} was removed from your saved list.`);
+                    } catch {
+                      error("Could not remove place", "Please try again.");
+                    }
+                  }}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Remove from saved
