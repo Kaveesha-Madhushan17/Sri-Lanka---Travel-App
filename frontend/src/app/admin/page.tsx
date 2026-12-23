@@ -135,16 +135,16 @@ export default function AdminPage() {
       setRegions(regs);
       setCategories(cats);
       setCloudinaryReady(cfg.cloudinary_enabled);
-      if (regs.length > 0 && !placeForm.region_id) {
-        setPlaceForm((prev) => ({ ...prev, region_id: String(regs[0].id) }));
+      if (regs.length > 0) {
+        setPlaceForm((prev) => (prev.region_id ? prev : { ...prev, region_id: String(regs[0].id) }));
       }
-      if (p.length > 0 && !ownerId) {
-        setOwnerId(String(p[0].id));
+      if (p.length > 0) {
+        setOwnerId((prev) => prev || String(p[0].id));
       }
     } catch (err) {
       setErrorMsg(err instanceof ApiError ? err.message : "Failed to load admin data.");
     }
-  }, [ownerId, placeForm.region_id]);
+  }, []);
 
   useEffect(() => {
     if (user?.role === "admin") {

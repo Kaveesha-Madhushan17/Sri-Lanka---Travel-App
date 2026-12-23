@@ -59,12 +59,54 @@ export class ApiError extends Error {
   }
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+// Deduplicate concurrent refresh calls so refresh-token rotation never races
+// when several requests receive 401 at the same moment.
+let pendingRefresh: Promise<boolean> | null = null;
+
+async function trySilentRefresh(): Promise<boolean> {
+  if (!pendingRefresh) {
+    pendingRefresh = fetch(`${PUBLIC_API_URL}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+    })
+      .then((res) => res.ok)
+      .catch(() => false)
+      .finally(() => {
+        pendingRefresh = null;
+      });
+  }
+  return pendingRefresh;
+}
+
+const NO_REFRESH_PATHS = new Set([
+  "/api/v1/auth/login",
+  "/api/v1/auth/register",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/logout",
+]);
+
+async function apiFetch<T>(path: string, init?: RequestInit, allowRetry = true): Promise<T> {
   const res = await fetch(`${getBaseUrl()}${path}`, {
     ...init,
     credentials: "include",
     cache: "no-store",
   });
+
+  // If the 15-minute access_token cookie expired while the user was active,
+  // silently rotate tokens via /api/v1/auth/refresh and retry once.
+  if (
+    res.status === 401 &&
+    allowRetry &&
+    typeof window !== "undefined" &&
+    !NO_REFRESH_PATHS.has(path)
+  ) {
+    const refreshed = await trySilentRefresh();
+    if (refreshed) {
+      return apiFetch<T>(path, init, false);
+    }
+  }
+
   if (!res.ok) {
     let detail = `API ${path} failed with status ${res.status}`;
     try {
