@@ -1,4 +1,4 @@
-"""Tests for /places, /regions and /categories (data comes from conftest.py)."""
+"""Tests for /places (including Phase 2 search & filters), /regions and /categories."""
 
 
 def test_list_places_returns_only_published(client):
@@ -6,8 +6,8 @@ def test_list_places_returns_only_published(client):
     assert res.status_code == 200
     body = res.json()
     slugs = [p["slug"] for p in body["items"]]
-    assert slugs == ["mirissa", "sigiriya"]  # ordered by name; draft excluded
-    assert body["total"] == 2
+    assert slugs == ["arugam-bay", "mirissa", "sigiriya"]  # ordered by name; draft excluded
+    assert body["total"] == 3
 
 
 def test_list_places_includes_region_categories_and_cover(client):
@@ -19,21 +19,54 @@ def test_list_places_includes_region_categories_and_cover(client):
 
 def test_list_places_pagination(client):
     body = client.get("/api/v1/places", params={"limit": 1, "offset": 1}).json()
-    assert [p["slug"] for p in body["items"]] == ["sigiriya"]
-    assert body["total"] == 2
+    assert [p["slug"] for p in body["items"]] == ["mirissa"]
+    assert body["total"] == 3
     assert body["limit"] == 1 and body["offset"] == 1
 
 
-def test_list_places_rejects_invalid_limit(client):
+def test_list_places_rejects_invalid_limit_and_month(client):
     assert client.get("/api/v1/places", params={"limit": 0}).status_code == 422
     assert client.get("/api/v1/places", params={"limit": 101}).status_code == 422
+    assert client.get("/api/v1/places", params={"month": 0}).status_code == 422
+    assert client.get("/api/v1/places", params={"month": 13}).status_code == 422
+
+
+def test_search_places_by_name_description_and_tags(client):
+    # Match on name
+    by_name = client.get("/api/v1/places", params={"q": "Sigiriya"}).json()
+    assert [p["slug"] for p in by_name["items"]] == ["sigiriya"]
+
+    # Match on description (stemmed: "frescoes" / "palace")
+    by_desc = client.get("/api/v1/places", params={"q": "frescoes palace"}).json()
+    assert [p["slug"] for p in by_desc["items"]] == ["sigiriya"]
+
+    # Match on tags ("unesco", "whales")
+    by_tag = client.get("/api/v1/places", params={"q": "unesco"}).json()
+    assert [p["slug"] for p in by_tag["items"]] == ["sigiriya"]
+
+    by_whale = client.get("/api/v1/places", params={"q": "whale"}).json()
+    assert [p["slug"] for p in by_whale["items"]] == ["mirissa"]
+
+
+def test_filter_places_by_category_region_and_month(client):
+    # Filter by category
+    beaches = client.get("/api/v1/places", params={"category": "beach"}).json()
+    assert [p["slug"] for p in beaches["items"]] == ["arugam-bay", "mirissa"]
+
+    # Filter by region
+    south = client.get("/api/v1/places", params={"region": "south-coast"}).json()
+    assert [p["slug"] for p in south["items"]] == ["mirissa"]
+
+    # Phase 2 "Done when" check: filtering "Beach + August (month=8)" shows east coast places
+    beach_aug = client.get("/api/v1/places", params={"category": "beach", "month": 8}).json()
+    assert [p["slug"] for p in beach_aug["items"]] == ["arugam-bay"]
+    assert beach_aug["total"] == 1
 
 
 def test_get_place_detail(client):
     res = client.get("/api/v1/places/sigiriya")
     assert res.status_code == 200
     place = res.json()
-    # The "done when" criteria of Phase 1: fees, best time, duration and tips.
     assert place["entry_fee_foreign_usd"] == 36.0
     assert place["entry_fee_local_lkr"] == 100
     assert place["best_time_to_visit"] == "Early morning"
@@ -52,11 +85,10 @@ def test_unpublished_place_is_hidden(client):
 
 def test_list_regions(client):
     regions = client.get("/api/v1/regions").json()
-    assert [r["slug"] for r in regions] == ["cultural-triangle", "south-coast"]
-    assert regions[1]["best_months"] == [12, 1, 2, 3]
+    assert [r["slug"] for r in regions] == ["cultural-triangle", "east-coast", "south-coast"]
+    assert regions[2]["best_months"] == [12, 1, 2, 3, 4]
 
 
 def test_list_categories(client):
     categories = client.get("/api/v1/categories").json()
     assert {c["slug"] for c in categories} == {"beach", "culture-heritage"}
-

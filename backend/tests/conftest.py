@@ -44,40 +44,119 @@ async def _create_database() -> None:
 async def _reset_schema_and_insert_data() -> None:
     async with test_engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await conn.execute(
+            text(
+                """
+                CREATE OR REPLACE FUNCTION immutable_array_to_string(text[], text)
+                RETURNS text
+                LANGUAGE sql
+                IMMUTABLE PARALLEL SAFE
+                AS $$ SELECT coalesce(array_to_string($1, $2), '') $$;
+                """
+            )
+        )
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
     async with TestSession() as db:
-        south = Region(slug="south-coast", name="South Coast", province="Southern", description="Beaches",
-                       best_months=[12, 1, 2, 3], latitude=6.0, longitude=80.2)
-        triangle = Region(slug="cultural-triangle", name="Cultural Triangle", province="North Central",
-                          description="Ancient cities", best_months=[1, 2, 3, 4, 5], latitude=7.9, longitude=80.7)
+        south = Region(
+            slug="south-coast",
+            name="South Coast",
+            province="Southern",
+            description="Beaches",
+            best_months=[12, 1, 2, 3, 4],
+            latitude=6.0,
+            longitude=80.2,
+        )
+        east = Region(
+            slug="east-coast",
+            name="East Coast",
+            province="Eastern",
+            description="Turquoise bays and surf breaks",
+            best_months=[5, 6, 7, 8, 9],
+            latitude=7.8,
+            longitude=81.6,
+        )
+        triangle = Region(
+            slug="cultural-triangle",
+            name="Cultural Triangle",
+            province="North Central",
+            description="Ancient cities",
+            best_months=[1, 2, 3, 4, 5, 6, 7, 8, 9],
+            latitude=7.9,
+            longitude=80.7,
+        )
         heritage = Category(slug="culture-heritage", name="Culture & Heritage", icon="landmark")
         beach = Category(slug="beach", name="Beach", icon="waves")
-        db.add_all([south, triangle, heritage, beach])
+        db.add_all([south, east, triangle, heritage, beach])
         await db.flush()  # assigns ids
 
         sigiriya = Place(
-            slug="sigiriya", name="Sigiriya Rock Fortress", region_id=triangle.id,
-            short_description="Rock fortress", description="Ancient palace on a rock.",
-            latitude=7.957, longitude=80.760, entry_fee_foreign_usd=36, entry_fee_local_lkr=100,
-            best_time_to_visit="Early morning", recommended_duration_hours=3,
-            tips=["Start early"], tags=["unesco"], categories=[heritage],
+            slug="sigiriya",
+            name="Sigiriya Rock Fortress",
+            region_id=triangle.id,
+            short_description="Rock fortress",
+            description="Ancient palace on a granite rock with frescoes.",
+            latitude=7.957,
+            longitude=80.760,
+            entry_fee_foreign_usd=36,
+            entry_fee_local_lkr=100,
+            best_time_to_visit="Early morning",
+            recommended_duration_hours=3,
+            tips=["Start early"],
+            tags=["unesco", "fortress"],
+            categories=[heritage],
         )
         mirissa = Place(
-            slug="mirissa", name="Mirissa", region_id=south.id, short_description="Beach town",
-            description="Whales and beaches.", latitude=5.95, longitude=80.47,
-            best_time_to_visit="Nov-Apr", tips=[], tags=["whales"], categories=[beach],
+            slug="mirissa",
+            name="Mirissa",
+            region_id=south.id,
+            short_description="Beach town",
+            description="Blue whales and palm beaches.",
+            latitude=5.95,
+            longitude=80.47,
+            best_time_to_visit="Nov-Apr",
+            tips=[],
+            tags=["whales"],
+            categories=[beach],
+        )
+        arugam = Place(
+            slug="arugam-bay",
+            name="Arugam Bay",
+            region_id=east.id,
+            short_description="Top surf spot on the east coast",
+            description="World-class right-hand surf breaks and lagoon safaris.",
+            latitude=6.84,
+            longitude=81.83,
+            best_time_to_visit="May to September",
+            tips=[],
+            tags=["surf", "backpacker"],
+            categories=[beach],
         )
         hidden = Place(
-            slug="draft-place", name="Draft", region_id=south.id, short_description="Not published",
-            description="-", latitude=6.0, longitude=80.0, best_time_to_visit="-",
-            tips=[], tags=[], is_published=False,
+            slug="draft-place",
+            name="Draft",
+            region_id=south.id,
+            short_description="Not published",
+            description="-",
+            latitude=6.0,
+            longitude=80.0,
+            best_time_to_visit="-",
+            tips=[],
+            tags=[],
+            is_published=False,
         )
-        db.add_all([sigiriya, mirissa, hidden])
+        db.add_all([sigiriya, mirissa, arugam, hidden])
         await db.flush()
-        db.add(Image(owner_type="place", owner_id=sigiriya.id, url="https://example.com/s.jpg",
-                     alt_text="Sigiriya", sort_order=0))
+        db.add(
+            Image(
+                owner_type="place",
+                owner_id=sigiriya.id,
+                url="https://example.com/s.jpg",
+                alt_text="Sigiriya",
+                sort_order=0,
+            )
+        )
         await db.commit()
 
 
@@ -100,4 +179,3 @@ def client():
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
-

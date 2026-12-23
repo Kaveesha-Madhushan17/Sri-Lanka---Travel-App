@@ -1,4 +1,4 @@
-"""Places endpoints."""
+"""Places endpoints with full-text search and category/region/month filters."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,12 +12,31 @@ router = APIRouter(prefix="/places", tags=["places"])
 
 @router.get("", response_model=PlaceList)
 async def list_places(
-    # Query() adds validation: bad values get an automatic 422 response.
+    q: str | None = Query(
+        None,
+        description="Full-text search query across name, descriptions and tags",
+    ),
+    category: str | None = Query(None, description="Filter by category slug (e.g. beach)"),
+    region: str | None = Query(None, description="Filter by region slug (e.g. east-coast)"),
+    month: int | None = Query(
+        None,
+        ge=1,
+        le=12,
+        description="Filter by travel month (1–12) using region best_months",
+    ),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db),
 ) -> PlaceList:
-    items, total = await content_service.list_places(db, limit=limit, offset=offset)
+    items, total = await content_service.list_places(
+        db,
+        q=q,
+        category=category,
+        region=region,
+        month=month,
+        limit=limit,
+        offset=offset,
+    )
     return PlaceList(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -27,4 +46,3 @@ async def get_place(slug: str, db: AsyncSession = Depends(get_db)):
     if place is None:
         raise HTTPException(status_code=404, detail="Place not found")
     return place
-
