@@ -558,10 +558,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accommodations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accommodations */
+        get: operations["list_accommodations_api_v1_accommodations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Trip Plan
+         * @description Run the 4-agent LangGraph Trip Planner workflow.
+         */
+        post: operations["generate_trip_plan_api_v1_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/itineraries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Itineraries */
+        get: operations["list_my_itineraries_api_v1_itineraries_get"];
+        put?: never;
+        /** Save Itinerary */
+        post: operations["save_itinerary_api_v1_itineraries_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/itineraries/{itinerary_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Itinerary */
+        delete: operations["delete_itinerary_api_v1_itineraries__itinerary_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccommodationOut */
+        AccommodationOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /** Town */
+            town: string;
+            /** Stay Type */
+            stay_type: string;
+            /** Budget Tier */
+            budget_tier: string;
+            /** Price Per Night Usd */
+            price_per_night_usd: number;
+            /** Description */
+            description: string;
+            /** Highlights */
+            highlights: string[];
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            region: components["schemas"]["RegionBrief"];
+        };
         /** AdminPlaceOut */
         AdminPlaceOut: {
             /** Id */
@@ -596,6 +694,17 @@ export interface components {
             is_published: boolean;
             /** Cover Image Url */
             cover_image_url: string | null;
+        };
+        /** AgentTraceStep */
+        AgentTraceStep: {
+            /** Agent */
+            agent: string;
+            /** Action */
+            action: string;
+            /** Summary */
+            summary: string;
+            /** Tools Called */
+            tools_called?: string[];
         };
         /** ArticleCreateIn */
         ArticleCreateIn: {
@@ -672,6 +781,35 @@ export interface components {
              */
             file: string;
         };
+        /** BudgetBreakdown */
+        BudgetBreakdown: {
+            /**
+             * Budget Tier
+             * @enum {string}
+             */
+            budget_tier: "low" | "medium" | "luxury";
+            /**
+             * Exchange Rate Lkr Per Usd
+             * @default 300
+             */
+            exchange_rate_lkr_per_usd: number;
+            /** Accommodation Usd */
+            accommodation_usd: number;
+            /** Entry Fees Usd */
+            entry_fees_usd: number;
+            /** Transport Usd */
+            transport_usd: number;
+            /** Meals And Misc Usd */
+            meals_and_misc_usd: number;
+            /** Total Usd */
+            total_usd: number;
+            /** Total Lkr */
+            total_lkr: number;
+            /** Nights */
+            nights: number;
+            /** Notes */
+            notes: string;
+        };
         /** CategoryOut */
         CategoryOut: {
             /** Id */
@@ -706,6 +844,55 @@ export interface components {
             pgvector_chunks: number;
             /** Web Fallback Enabled */
             web_fallback_enabled: boolean;
+        };
+        /** DayActivity */
+        DayActivity: {
+            /** Time Of Day */
+            time_of_day: string;
+            /** Place Slug */
+            place_slug?: string | null;
+            /** Place Name */
+            place_name: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Entry Fee Usd
+             * @default 0
+             */
+            entry_fee_usd: number;
+            /**
+             * Duration Hours
+             * @default 2
+             */
+            duration_hours: number;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+        };
+        /** DayStay */
+        DayStay: {
+            /** Name */
+            name: string;
+            /** Town */
+            town: string;
+            /** Stay Type */
+            stay_type: string;
+            /** Budget Tier */
+            budget_tier: string;
+            /** Price Per Night Usd */
+            price_per_night_usd: number;
+            /**
+             * Source
+             * @default tour_sri_db
+             */
+            source: string;
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Check Live Prices Url */
+            check_live_prices_url: string;
         };
         /** FoodCreateIn */
         FoodCreateIn: {
@@ -775,6 +962,50 @@ export interface components {
             url: string;
             /** Alt Text */
             alt_text: string;
+        };
+        /** ItineraryDay */
+        ItineraryDay: {
+            /** Day */
+            day: number;
+            /** Title */
+            title: string;
+            /** Base Town */
+            base_town: string;
+            /** Region Name */
+            region_name: string;
+            /**
+             * Travel Note
+             * @default
+             */
+            travel_note: string;
+            /**
+             * Travel Minutes
+             * @default 0
+             */
+            travel_minutes: number;
+            /**
+             * Travel Cost Lkr
+             * @default 0
+             */
+            travel_cost_lkr: number;
+            /** Activities */
+            activities: components["schemas"]["DayActivity"][];
+            stay?: components["schemas"]["DayStay"] | null;
+            /**
+             * Food Suggestion
+             * @default
+             */
+            food_suggestion: string;
+            /**
+             * Culture Tip
+             * @default
+             */
+            culture_tip: string;
+            /**
+             * Rainy Day Backup
+             * @default
+             */
+            rainy_day_backup: string;
         };
         /** LoginIn */
         LoginIn: {
@@ -1007,6 +1238,37 @@ export interface components {
             /** Notes */
             notes?: string | null;
         };
+        /** SaveItineraryIn */
+        SaveItineraryIn: {
+            /** Title */
+            title: string;
+            preferences: components["schemas"]["TripPlanRequest"];
+            plan: components["schemas"]["TripPlanResponse"];
+        };
+        /** SavedItineraryOut */
+        SavedItineraryOut: {
+            /** Id */
+            id: number;
+            /** Title */
+            title: string;
+            /** Days */
+            days: number;
+            /** Preferences */
+            preferences: {
+                [key: string]: unknown;
+            };
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Share Token */
+            share_token: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** TravelRouteOut */
         TravelRouteOut: {
             /** Id */
@@ -1023,6 +1285,67 @@ export interface components {
             approx_cost_lkr: number | null;
             /** Notes */
             notes: string;
+        };
+        /** TripPlanRequest */
+        TripPlanRequest: {
+            /**
+             * Days
+             * @description Trip length in days (1–14)
+             */
+            days: number;
+            /**
+             * Interests
+             * @description Category slugs or interest keywords (e.g. beach, nature, wildlife, hiking)
+             */
+            interests?: string[];
+            /**
+             * Budget
+             * @default medium
+             * @enum {string}
+             */
+            budget: "low" | "medium" | "luxury";
+            /**
+             * Start City
+             * @default Colombo
+             */
+            start_city: string;
+            /**
+             * Month
+             * @description Travel month (1–12)
+             */
+            month: number;
+        };
+        /** TripPlanResponse */
+        TripPlanResponse: {
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Days */
+            days: number;
+            /** Month */
+            month: number;
+            /** Start City */
+            start_city: string;
+            /**
+             * Budget
+             * @enum {string}
+             */
+            budget: "low" | "medium" | "luxury";
+            /** Season Summary */
+            season_summary: string;
+            /** Weather Alerts */
+            weather_alerts: string[];
+            /** Itinerary */
+            itinerary: components["schemas"]["ItineraryDay"][];
+            budget_breakdown: components["schemas"]["BudgetBreakdown"];
+            /** Agent Trace */
+            agent_trace: components["schemas"]["AgentTraceStep"][];
+            /**
+             * Revisions
+             * @default 0
+             */
+            revisions: number;
         };
         /** UploadedImageOut */
         UploadedImageOut: {
@@ -2294,6 +2617,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_accommodations_api_v1_accommodations_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by region slug */
+                region?: string | null;
+                /** @description low, medium, or luxury */
+                budget_tier?: ("low" | "medium" | "luxury") | null;
+                /** @description Filter by town name */
+                town?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccommodationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_trip_plan_api_v1_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripPlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_itineraries_api_v1_itineraries_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItineraryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_itinerary_api_v1_itineraries_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItineraryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItineraryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_itinerary_api_v1_itineraries__itinerary_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                itinerary_id: number;
+            };
+            cookie?: {
+                access_token?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: number | string;
+                    };
                 };
             };
             /** @description Validation Error */

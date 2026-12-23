@@ -1,23 +1,45 @@
 "use client";
-// /my-trips — Shows the logged-in user's saved favourite places (and saved AI itineraries in Phase 6).
+// /my-trips — Shows the logged-in user's Saved Places AND Saved LangGraph AI Itineraries.
 
 import Link from "next/link";
-import { Compass, Heart, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Calendar, Compass, Heart, Sparkles, Trash2 } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
 import { PlaceCard } from "@/components/place-card";
 import { useToast } from "@/components/toast-provider";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  deleteItinerary,
+  getMyItineraries,
+  type SavedItineraryOut,
+  type TripPlanResponse,
+} from "@/lib/api/client";
 
 export default function MyTripsPage() {
   const { user, loading, favourites, toggleFavourite } = useAuth();
   const { info, error } = useToast();
+  const [itineraries, setItineraries] = useState<SavedItineraryOut[]>([]);
+  const [loadingItins, setLoadingItins] = useState(false);
+
+  useEffect(() => {
+    if (!user) {
+      setItineraries([]);
+      return;
+    }
+    setLoadingItins(true);
+    getMyItineraries()
+      .then(setItineraries)
+      .catch(() => setItineraries([]))
+      .finally(() => setLoadingItins(false));
+  }, [user]);
 
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-14 text-sm text-muted-foreground">
-        Loading your saved places…
+        Loading your trips and saved places…
       </div>
     );
   }
@@ -30,7 +52,7 @@ export default function MyTripsPage() {
             <Heart className="mx-auto h-10 w-10 text-primary" />
             <h1 className="text-2xl font-bold">Sign in to view My Trips</h1>
             <p className="text-sm text-muted-foreground">
-              Save your favourite Sri Lankan destinations and build custom trip plans in one place.
+              Save your favourite Sri Lankan destinations and AI-generated trip plans in one place.
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <Button asChild>
@@ -47,7 +69,7 @@ export default function MyTripsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-4 py-10">
+    <div className="mx-auto max-w-6xl space-y-12 px-4 py-10">
       <header className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">
           My Trips &amp; Saved Places
@@ -58,6 +80,108 @@ export default function MyTripsPage() {
         </p>
       </header>
 
+      {/* Saved AI Itineraries */}
+      <section aria-labelledby="itineraries-heading" className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 id="itineraries-heading" className="flex items-center gap-2 text-xl font-semibold">
+            <Calendar className="h-5 w-5 text-primary" />
+            Saved AI Itineraries ({itineraries.length})
+          </h2>
+          <Button asChild size="sm">
+            <Link href="/plan">
+              <Sparkles className="h-4 w-4" />
+              Plan a new trip
+            </Link>
+          </Button>
+        </div>
+
+        {loadingItins ? (
+          <p className="text-sm text-muted-foreground">Loading saved itineraries…</p>
+        ) : itineraries.length === 0 ? (
+          <Card>
+            <CardContent className="space-y-3 p-8 text-center">
+              <p className="font-medium">No saved trip plans yet.</p>
+              <p className="text-sm text-muted-foreground">
+                Use the 4-agent AI Trip Planner to create a custom day-by-day route with stays and
+                budget breakdown.
+              </p>
+              <Button asChild size="sm">
+                <Link href="/plan">Open Trip Planner</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {itineraries.map((itin) => {
+              const plan = itin.data as unknown as TripPlanResponse;
+              return (
+                <Card key={itin.id}>
+                  <CardHeader className="pb-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-lg text-primary">{itin.title}</CardTitle>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          <Badge variant="secondary">{itin.days} days</Badge>
+                          {plan?.budget && (
+                            <Badge variant="outline" className="capitalize">
+                              {plan.budget} budget
+                            </Badge>
+                          )}
+                          {plan?.budget_breakdown && (
+                            <Badge variant="default">
+                              ~${Math.round(plan.budget_breakdown.total_usd)} USD
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground hover:text-red-700"
+                        onClick={async () => {
+                          try {
+                            await deleteItinerary(itin.id);
+                            setItineraries((prev) => prev.filter((item) => item.id !== itin.id));
+                            info("Itinerary deleted", `"${itin.title}" was removed.`);
+                          } catch {
+                            error("Delete failed", "Could not delete itinerary.");
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-3 text-sm">
+                    {plan?.summary && (
+                      <p className="text-xs text-muted-foreground">{plan.summary}</p>
+                    )}
+                    {plan?.itinerary && (
+                      <ol className="space-y-1.5 border-t pt-3 text-xs">
+                        {plan.itinerary.map((d) => (
+                          <li key={d.day} className="flex items-baseline justify-between gap-2">
+                            <span>
+                              <strong>Day {d.day}:</strong> {d.title}
+                            </span>
+                            {d.stay && (
+                              <span className="shrink-0 text-muted-foreground">
+                                {d.stay.name}
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Saved Places */}
       <section aria-labelledby="saved-heading" className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 id="saved-heading" className="flex items-center gap-2 text-xl font-semibold">

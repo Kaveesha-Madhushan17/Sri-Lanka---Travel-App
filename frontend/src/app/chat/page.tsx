@@ -1,17 +1,25 @@
 "use client";
-// /chat — AI Travel Concierge powered by Hybrid RAG (pgvector / Pinecone + Gemini SSE streaming
-// + Google Search Grounding fallback when a topic isn't in Tour Sri's verified database).
+// /chat — Polished AI Travel Concierge workspace with fixed-height scrollable thread,
+// New/Clear Chat button, Stop streaming (AbortController), Copy answer, and live pgvector/Pinecone switcher.
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   Bot,
+  Check,
   CheckCircle2,
+  Copy,
   Database,
   ExternalLink,
   Globe,
+  Landmark,
+  Mountain,
+  RotateCcw,
   Send,
   Sparkles,
+  Square,
+  Sun,
+  TrainFront,
   User,
 } from "lucide-react";
 
@@ -19,7 +27,6 @@ import { MarkdownContent } from "@/components/markdown-content";
 import { useToast } from "@/components/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   getChatStatus,
   streamChatAnswer,
@@ -28,12 +35,27 @@ import {
   type ChatStatusOut,
 } from "@/lib/api/client";
 
-const EXAMPLE_QUESTIONS = [
-  "Can I visit Sigiriya with kids?",
-  "Which beaches are best in August?",
-  "What is the temple dress code and Poya day rule?",
-  "How do I travel from Kandy to Ella and how much does it cost?",
-  "What Sri Lankan dishes should a first-time visitor try?",
+const STARTER_PROMPTS = [
+  {
+    icon: Mountain,
+    label: "Family & Climbing",
+    question: "Can I visit Sigiriya with kids?",
+  },
+  {
+    icon: Sun,
+    label: "Monsoon & Seasons",
+    question: "Which beaches are best in August?",
+  },
+  {
+    icon: Landmark,
+    label: "Culture & Etiquette",
+    question: "What is the temple dress code and Poya day rule?",
+  },
+  {
+    icon: TrainFront,
+    label: "Trains & Routes",
+    question: "How do I travel from Kandy to Ella and how much does it cost?",
+  },
 ];
 
 type Message = {
@@ -49,13 +71,16 @@ type Message = {
 let nextMsgId = 1;
 
 export default function ChatPage() {
-  const { error: toastError } = useToast();
+  const { info: toastInfo, success: toastSuccess, error: toastError } = useToast();
   const [status, setStatus] = useState<ChatStatusOut | null>(null);
   const [selectedStore, setSelectedStore] = useState<"pgvector" | "pinecone">("pgvector");
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     getChatStatus()
@@ -71,12 +96,45 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollContainerRef.current;
+    if (el) {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages]);
+
+  function handleStop() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+    setMessages((prev) => prev.map((m) => (m.streaming ? { ...m, streaming: false } : m)));
+  }
+
+  function handleClearChat() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+    setMessages([]);
+    setInput("");
+    toastInfo("Chat cleared", "Started a fresh conversation.");
+  }
+
+  async function handleCopy(msg: Message) {
+    try {
+      await navigator.clipboard.writeText(msg.content);
+      setCopiedId(msg.id);
+      toastSuccess("Copied", "Answer copied to clipboard.");
+      window.setTimeout(() => setCopiedId((prev) => (prev === msg.id ? null : prev)), 1800);
+    } catch {
+      toastError("Copy failed", "Your browser blocked clipboard access.");
+    }
+  }
 
   async function askQuestion(rawQuestion: string) {
     const question = rawQuestion.trim();
     if (!question || sending) return;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     const userMsg: Message = { id: nextMsgId++, role: "user", content: question };
     const assistantId = nextMsgId++;
@@ -94,6 +152,7 @@ export default function ChatPage() {
     try {
       await streamChatAnswer(question, {
         vectorStore: selectedStore,
+        signal: controller.signal,
         onMeta: (meta) => {
           setMessages((prev) =>
             prev.map((m) =>
@@ -129,7 +188,13 @@ export default function ChatPage() {
           );
         },
       });
+    } catch (err) {
+      // Ignore intentional user aborts
+      if (!(err instanceof DOMException && err.name === "AbortError")) {
+        toastError("Connection interrupted", "Please try asking again.");
+      }
     } finally {
+      abortRef.current = null;
       setMessages((prev) =>
         prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
       );
@@ -143,110 +208,133 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-8">
-      {/* Header & Vector Store Switcher */}
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
+    <div className="mx-auto flex h-[calc(100dvh-8.5rem)] min-h-[540px] max-w-4xl flex-col px-4 py-5">
+      {/* Main Chat Shell */}
+      <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">
+        {/* Compact Top Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-background/70 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
               <Sparkles className="h-4 w-4" />
-              Hybrid RAG Concierge
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight text-primary">Ask Tour Sri AI</h1>
+            </div>
+            <div>
+              <h1 className="text-base font-bold leading-tight text-foreground">
+                Tour Sri AI Concierge
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                Verified Sri Lanka guides + live web fallback
+              </p>
+            </div>
           </div>
 
-          {status && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={status.ai_configured ? "default" : "outline"}>
-                Gemini: {status.ai_configured ? status.llm_model : "Add GEMINI_API_KEY"}
-              </Badge>
-              {status.web_fallback_enabled && (
-                <Badge variant="secondary" className="gap-1">
-                  <Globe className="h-3 w-3" />
-                  Web Fallback ON
-                </Badge>
-              )}
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Segmented Vector Store Toggle */}
+            {status && (
+              <div
+                className="inline-flex items-center rounded-lg border bg-muted/60 p-0.5 text-xs"
+                role="group"
+                aria-label="Select vector database"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedStore("pgvector")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors ${
+                    selectedStore === "pgvector"
+                      ? "bg-card text-primary shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Database className="h-3 w-3" />
+                  pgvector
+                </button>
+                <button
+                  type="button"
+                  disabled={!status.pinecone_configured}
+                  onClick={() => setSelectedStore("pinecone")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition-colors disabled:opacity-40 ${
+                    selectedStore === "pinecone"
+                      ? "bg-card text-primary shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Database className="h-3 w-3" />
+                  Pinecone
+                </button>
+              </div>
+            )}
+
+            {/* Clear / New Chat button */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={messages.length === 0 && !sending}
+              onClick={handleClearChat}
+              title="Clear conversation"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              New chat
+            </Button>
+          </div>
         </div>
 
-        <p className="text-sm text-muted-foreground">
-          Answers from Tour Sri&apos;s verified places, transport routes, food and etiquette guides
-          with source links — and falls back to Google Search when a Sri Lanka travel question
-          isn&apos;t in our database yet.
-        </p>
-
-        {/* Live Vector Store selector so the student can compare pgvector vs Pinecone */}
-        {status && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-2.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
-              <Database className="h-3.5 w-3.5 text-primary" />
-              Vector Store:
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedStore === "pgvector" ? "default" : "outline"}
-                onClick={() => setSelectedStore("pgvector")}
-              >
-                pgvector ({status.pgvector_chunks} chunks)
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={selectedStore === "pinecone" ? "default" : "outline"}
-                disabled={!status.pinecone_configured}
-                onClick={() => setSelectedStore("pinecone")}
-                title={
-                  status.pinecone_configured
-                    ? "Query your Pinecone Cloud Vector DB"
-                    : "Add PINECONE_API_KEY in .env to enable Pinecone"
-                }
-              >
-                Pinecone {status.pinecone_configured ? "(Connected)" : "(Not set)"}
-              </Button>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Chat Conversation Area */}
-      <Card className="flex min-h-[420px] flex-col">
-        <CardContent className="flex flex-1 flex-col gap-5 p-5">
+        {/* Scrollable Message Thread */}
+        <div
+          ref={scrollContainerRef}
+          className="flex-1 overflow-y-auto px-4 py-6 sm:px-6"
+        >
           {messages.length === 0 ? (
-            <div className="my-auto space-y-5 py-8 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-accent text-primary">
-                <Bot className="h-6 w-6" />
+            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 py-4 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-primary shadow-xs">
+                <Bot className="h-7 w-7" />
               </div>
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold">Ask anything about travelling in Sri Lanka</h2>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-bold tracking-tight">
+                  Where in Sri Lanka can I help you explore?
+                </h2>
                 <p className="text-sm text-muted-foreground">
-                  Try one of these example questions to test verified RAG retrieval &amp; streaming:
+                  Ask about entry fees, train routes, seasons, food, or temple etiquette. Every
+                  answer cites its source.
                 </p>
               </div>
-              <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2">
-                {EXAMPLE_QUESTIONS.map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => askQuestion(q)}
-                    className="rounded-full border bg-background px-3.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary hover:bg-accent"
-                  >
-                    {q}
-                  </button>
-                ))}
+
+              <div className="grid w-full gap-2.5 text-left sm:grid-cols-2">
+                {STARTER_PROMPTS.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.question}
+                      type="button"
+                      onClick={() => askQuestion(item.question)}
+                      className="group flex items-start gap-3 rounded-xl border bg-background p-3.5 transition-all hover:border-primary/50 hover:bg-accent/40 hover:shadow-xs"
+                    >
+                      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-primary group-hover:bg-primary group-hover:text-primary-foreground">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[11px] font-semibold uppercase tracking-wide text-primary">
+                          {item.label}
+                        </span>
+                        <span className="mt-0.5 block text-xs font-medium text-foreground">
+                          {item.question}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="mx-auto max-w-3xl space-y-6">
               {messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`flex gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+                  className={`flex items-start gap-3 ${
+                    msg.role === "user" ? "justify-end" : "justify-start"
+                  }`}
                 >
                   {msg.role === "assistant" && (
-                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-accent text-primary">
                       <Bot className="h-4 w-4" />
                     </div>
                   )}
@@ -254,48 +342,74 @@ export default function ChatPage() {
                   <div
                     className={`max-w-[85%] space-y-3 rounded-2xl px-4 py-3 text-sm ${
                       msg.role === "user"
-                        ? "bg-primary text-primary-foreground"
-                        : "border bg-background text-foreground"
+                        ? "rounded-tr-sm bg-primary text-primary-foreground shadow-xs"
+                        : "rounded-tl-sm border bg-background/80 text-foreground"
                     }`}
                   >
-                    {/* Grounding mode badge for assistant messages */}
-                    {msg.role === "assistant" && msg.mode && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {msg.mode === "verified_db" && (
-                          <Badge variant="default" className="gap-1 text-[11px]">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Verified Tour Sri Data ({msg.vectorStore})
-                          </Badge>
-                        )}
-                        {msg.mode === "web_search" && (
-                          <Badge variant="secondary" className="gap-1 text-[11px]">
-                            <Globe className="h-3 w-3 text-primary" />
-                            Web Search Fallback (Google)
-                          </Badge>
-                        )}
-                        {msg.mode === "no_data" && (
-                          <Badge variant="outline" className="text-[11px]">
-                            Not in database
-                          </Badge>
+                    {/* Assistant metadata bar: mode badge + copy button */}
+                    {msg.role === "assistant" && (msg.mode || msg.content) && (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {msg.mode === "verified_db" && (
+                            <Badge variant="default" className="gap-1 text-[11px]">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Verified Tour Sri · {msg.vectorStore}
+                            </Badge>
+                          )}
+                          {msg.mode === "web_search" && (
+                            <Badge variant="secondary" className="gap-1 text-[11px]">
+                              <Globe className="h-3 w-3 text-primary" />
+                              Web Search Fallback
+                            </Badge>
+                          )}
+                          {msg.mode === "no_data" && (
+                            <Badge variant="outline" className="text-[11px]">
+                              Not in database
+                            </Badge>
+                          )}
+                        </div>
+
+                        {msg.content && !msg.streaming && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(msg)}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            title="Copy answer"
+                          >
+                            {copiedId === msg.id ? (
+                              <>
+                                <Check className="h-3 w-3 text-primary" />
+                                Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" />
+                                Copy
+                              </>
+                            )}
+                          </button>
                         )}
                       </div>
                     )}
 
-                    {/* Message body */}
+                    {/* Message content */}
                     {msg.role === "user" ? (
-                      <p className="whitespace-pre-wrap">{msg.content}</p>
+                      <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                     ) : msg.content ? (
                       <MarkdownContent content={msg.content} />
                     ) : (
-                      <p className="animate-pulse text-xs text-muted-foreground">
-                        Searching knowledge base &amp; generating answer…
-                      </p>
+                      <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
+                        <span className="inline-block h-2 w-2 animate-bounce rounded-full bg-primary" />
+                        <span className="inline-block h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:150ms]" />
+                        <span className="inline-block h-2 w-2 animate-bounce rounded-full bg-primary [animation-delay:300ms]" />
+                        <span>Searching {selectedStore}…</span>
+                      </div>
                     )}
 
-                    {/* Clickable Source Citations */}
+                    {/* Clickable Source Pills */}
                     {msg.role === "assistant" && msg.sources && msg.sources.length > 0 && (
                       <div className="border-t pt-2.5">
-                        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                           Sources
                         </p>
                         <div className="flex flex-wrap gap-1.5">
@@ -306,7 +420,7 @@ export default function ChatPage() {
                                 href={src.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1 text-xs font-medium text-primary hover:bg-accent"
+                                className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
                               >
                                 <ExternalLink className="h-3 w-3" />
                                 {src.title}
@@ -315,12 +429,12 @@ export default function ChatPage() {
                               <Link
                                 key={src.url}
                                 href={src.url}
-                                className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1 text-xs font-medium text-primary hover:bg-accent"
+                                className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
                               >
-                                {src.title}
+                                <span>{src.title}</span>
                                 {src.score !== null && (
                                   <span className="text-[10px] text-muted-foreground">
-                                    ({Math.round(src.score * 100)}%)
+                                    {Math.round(src.score * 100)}%
                                   </span>
                                 )}
                               </Link>
@@ -332,20 +446,19 @@ export default function ChatPage() {
                   </div>
 
                   {msg.role === "user" && (
-                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
                       <User className="h-4 w-4" />
                     </div>
                   )}
                 </div>
               ))}
-              <div ref={bottomRef} />
             </div>
           )}
-        </CardContent>
+        </div>
 
-        {/* Input Form */}
-        <form onSubmit={handleSubmit} className="border-t bg-muted/30 p-3">
-          <div className="flex gap-2">
+        {/* Bottom Sticky Composer */}
+        <form onSubmit={handleSubmit} className="border-t bg-background/80 p-3 sm:p-4">
+          <div className="mx-auto flex max-w-3xl items-center gap-2">
             <label htmlFor="chat-question" className="sr-only">
               Ask a Sri Lanka travel question
             </label>
@@ -362,15 +475,22 @@ export default function ChatPage() {
               }}
               placeholder="Ask about Sigiriya, train fares, best beaches in August, temples…"
               disabled={sending}
-              className="min-h-11 flex-1 rounded-lg border border-input bg-background px-3.5 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-11 flex-1 rounded-xl border border-input bg-card px-4 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
-            <Button type="submit" disabled={sending || !input.trim()}>
-              <Send className="h-4 w-4" />
-              {sending ? "Thinking…" : "Ask"}
-            </Button>
+            {sending ? (
+              <Button type="button" variant="outline" size="lg" onClick={handleStop}>
+                <Square className="h-3.5 w-3.5 fill-current" />
+                Stop
+              </Button>
+            ) : (
+              <Button type="submit" size="lg" disabled={!input.trim()}>
+                <Send className="h-4 w-4" />
+                Ask
+              </Button>
+            )}
           </div>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }

@@ -34,6 +34,14 @@ export type ArticleUpdateIn = components["schemas"]["ArticleUpdateIn"];
 export type RouteCreateIn = components["schemas"]["RouteCreateIn"];
 export type RouteUpdateIn = components["schemas"]["RouteUpdateIn"];
 export type ChatStatusOut = components["schemas"]["ChatStatusOut"];
+export type AccommodationOut = components["schemas"]["AccommodationOut"];
+export type BudgetTier = "low" | "medium" | "luxury";
+export type TripPlanRequest = components["schemas"]["TripPlanRequest"];
+export type TripPlanResponse = components["schemas"]["TripPlanResponse"];
+export type ItineraryDay = components["schemas"]["ItineraryDay"];
+export type BudgetBreakdown = components["schemas"]["BudgetBreakdown"];
+export type AgentTraceStep = components["schemas"]["AgentTraceStep"];
+export type SavedItineraryOut = components["schemas"]["SavedItineraryOut"];
 
 export type ChatSource = {
   title: string;
@@ -344,6 +352,7 @@ export async function streamChatAnswer(
   question: string,
   options: {
     vectorStore?: "pgvector" | "pinecone";
+    signal?: AbortSignal;
     onMeta: (meta: ChatMeta) => void;
     onToken: (text: string) => void;
     onError: (detail: string) => void;
@@ -354,6 +363,7 @@ export async function streamChatAnswer(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
+    signal: options.signal,
     body: JSON.stringify({
       question,
       vector_store: options.vectorStore,
@@ -399,4 +409,39 @@ export async function streamChatAnswer(
     }
   }
   if (buffer.trim()) processBlock(buffer);
+}
+
+// --- Phase 6: Accommodations, Multi-Agent Trip Planner & Saved Itineraries ---
+
+export function getAccommodations(params?: {
+  region?: string;
+  budget_tier?: BudgetTier;
+  town?: string;
+}): Promise<AccommodationOut[]> {
+  const search = new URLSearchParams();
+  if (params?.region) search.set("region", params.region);
+  if (params?.budget_tier) search.set("budget_tier", params.budget_tier);
+  if (params?.town) search.set("town", params.town);
+  const qs = search.toString();
+  return apiFetch<AccommodationOut[]>(`/api/v1/accommodations${qs ? `?${qs}` : ""}`);
+}
+
+export function generateTripPlan(body: TripPlanRequest): Promise<TripPlanResponse> {
+  return apiFetch<TripPlanResponse>("/api/v1/plan", jsonRequest("POST", body));
+}
+
+export function getMyItineraries(): Promise<SavedItineraryOut[]> {
+  return apiFetch<SavedItineraryOut[]>("/api/v1/itineraries");
+}
+
+export function saveItinerary(input: {
+  title: string;
+  preferences: TripPlanRequest;
+  plan: TripPlanResponse;
+}): Promise<SavedItineraryOut> {
+  return apiFetch<SavedItineraryOut>("/api/v1/itineraries", jsonRequest("POST", input));
+}
+
+export function deleteItinerary(id: number): Promise<{ status: string; id: number }> {
+  return apiFetch(`/api/v1/itineraries/${id}`, { method: "DELETE" });
 }

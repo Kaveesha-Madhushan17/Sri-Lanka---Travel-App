@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
-/* Design tokens (CSS variables) used by shadcn/ui. Nature-inspired palette:
-   tea-green primary, warm sand background. */
+/* Enable class-based dark mode (`html.dark`) in Tailwind CSS v4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens (CSS variables) used by shadcn/ui.
+   Light mode: Ceylon tea-green primary, warm sand background. */
 :root {
   --background: #fbfaf6;
   --foreground: #1c2a22;
@@ -18,7 +21,24 @@
   --ring: #1f6f4a;
 }
 
-/* Expose the variables as Tailwind colours, e.g. bg-primary, text-muted-foreground. */
+/* Dark mode: deep rainforest obsidian + luminous Ceylon emerald */
+.dark {
+  --background: #0a120e;
+  --foreground: #edf4ef;
+  --card: #111d17;
+  --card-foreground: #edf4ef;
+  --primary: #34d399;
+  --primary-foreground: #062116;
+  --muted: #16241d;
+  --muted-foreground: #96ab9e;
+  --accent: #183024;
+  --accent-foreground: #edf4ef;
+  --border: #22362b;
+  --input: #22362b;
+  --ring: #34d399;
+}
+
+/* Expose variables as Tailwind tokens, e.g. bg-primary, font-display, font-sans. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,15 +53,21 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair), Georgia, serif;
 }
 
 @layer base {
+  html {
+    scroll-behavior: auto;
+  }
   * {
     border-color: var(--border);
   }
   body {
     background: var(--background);
     color: var(--foreground);
+    transition: background-color 200ms ease, color 200ms ease;
   }
 }
 
@@ -66,7 +92,7 @@
 }
 
 .tour-toast-enter {
-  animation: tour-toast-in 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: tour-toast-in 220ms cubic-bezier(0.16, 1, 0.36, 1) forwards;
 }
 
 .tour-toast-progress {
@@ -86,4 +112,3 @@
   max-height: none !important;
   mix-blend-mode: normal;
 }
-
