@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Calendar, Clock, Lightbulb, MapPin, Ticket } from "lucide-react";
 
+import { FavouriteButton } from "@/components/favourite-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -71,7 +72,10 @@ export default async function PlaceDetailPage({ params }: Props) {
           </span>
         </div>
 
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{place.name}</h1>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{place.name}</h1>
+          <FavouriteButton placeId={place.id} slug={place.slug} />
+        </div>
         <p className="text-lg text-muted-foreground">{place.short_description}</p>
 
         <div className="flex flex-wrap gap-2 pt-1">

@@ -17,10 +17,12 @@ from sqlalchemy.pool import NullPool
 
 import app.models  # noqa: F401
 from app.core.config import settings
+from app.core.rate_limit import auth_rate_limiter
+from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import Article, Category, Food, Image, Place, Region, TravelRoute
+from app.models import Article, Category, Food, Image, Place, Region, TravelRoute, User
 
 DEV_URL = make_url(settings.database_url)
 TEST_URL = DEV_URL.set(database=f"{DEV_URL.database}_test")
@@ -228,6 +230,12 @@ async def _reset_schema_and_insert_data() -> None:
                     approx_cost_lkr=650,
                     notes="Frequent A/C buses from Pettah.",
                 ),
+                User(
+                    email="admin@example.com",
+                    password_hash=hash_password("AdminPass123!"),
+                    display_name="Test Admin",
+                    role="admin",
+                ),
             ]
         )
         await db.commit()
@@ -248,6 +256,7 @@ async def _override_get_db():
 
 @pytest.fixture
 def client():
+    auth_rate_limiter.reset()
     app.dependency_overrides[get_db] = _override_get_db
     with TestClient(app) as c:
         yield c

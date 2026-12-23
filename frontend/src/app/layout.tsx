@@ -1,7 +1,8 @@
-// Root layout: wraps every page with the navbar and footer.
+// Root layout: wraps every page with AuthProvider, Navbar, and Footer.
 import type { Metadata } from "next";
 
 import "./globals.css";
+import { AuthProvider } from "@/components/auth-provider";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 
@@ -14,11 +15,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col antialiased">
-        <Navbar />
-        <main className="flex-1">{children}</main>
-        <Footer />
+        <AuthProvider>
+          <Navbar />
+          <main className="flex-1">{children}</main>
+          <Footer />
+        </AuthProvider>
       </body>
     </html>
   );
 }
-

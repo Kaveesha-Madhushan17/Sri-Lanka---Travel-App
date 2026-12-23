@@ -21,10 +21,42 @@ class Settings(BaseSettings):
 
     # Comma-separated list of origins allowed to call the API from a browser.
     cors_origins: str = "http://localhost:3000"
+    frontend_url: str = "http://localhost:3000"
+
+    # --- Auth & JWT (Phase 4) ---
+    # Override JWT_SECRET_KEY in .env for any non-dev deployment!
+    jwt_secret_key: str = "dev-insecure-change-me-in-production-32bytes"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 14
+    # Set COOKIE_SECURE=true in production (HTTPS). False in dev (HTTP localhost).
+    cookie_secure: bool = False
+
+    # --- Google OAuth (optional in dev; leave blank to hide/disable) ---
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/api/v1/auth/google/callback"
+
+    # --- Cloudinary (Image Upload via image_service.py) ---
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def cloudinary_configured(self) -> bool:
+        return bool(
+            self.cloudinary_cloud_name
+            and self.cloudinary_api_key
+            and self.cloudinary_api_secret
+        )
+
+    @property
+    def google_oauth_configured(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
 
 
 @lru_cache
@@ -34,4 +66,3 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-

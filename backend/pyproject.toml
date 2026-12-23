@@ -11,7 +11,11 @@ dependencies = [
     "asyncpg>=0.30",             # Async PostgreSQL driver used by SQLAlchemy
     "alembic>=1.14",             # Database migrations (versioned schema changes)
     "pgvector>=0.3",             # SQLAlchemy Vector type (used from Phase 5)
-    "httpx>=0.27",               # Async HTTP client (Open-Meteo weather API + FastAPI TestClient)
+    "httpx>=0.27",               # Async HTTP client (Open-Meteo, Cloudinary, Google OAuth)
+    "argon2-cffi>=23.1",         # Argon2id password hashing (Phase 4)
+    "pyjwt>=2.9",                # JWT access token signing/verification (Phase 4)
+    "python-multipart>=0.0.12",  # Multipart form/file upload parsing for FastAPI (Phase 4)
+    "email-validator>=2.2",      # EmailStr validation in Pydantic v2
 ]
 
 [dependency-groups]

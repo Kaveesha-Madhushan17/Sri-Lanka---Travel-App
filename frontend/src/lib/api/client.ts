@@ -2,13 +2,9 @@
  * Typed API client backed by types generated from FastAPI's OpenAPI schema
  * (`npm run generate:types` -> `src/types/api.d.ts`).
  *
- * Why two URLs?
- * - In the browser (Client Components), requests go to `NEXT_PUBLIC_API_URL`
- *   (`http://localhost:8000` on your host machine).
- * - Inside the `frontend` Docker container (Server Components), `localhost`
- *   would refer to the frontend container itself, so server-side fetches use
- *   `INTERNAL_API_URL` (`http://backend:8000` on the Docker Compose network)
- *   when set, falling back to `NEXT_PUBLIC_API_URL` for local runs.
+ * - Browser requests use `NEXT_PUBLIC_API_URL` (`http://localhost:8000`) and
+ *   include `credentials: "include"` so httpOnly JWT cookies are sent & stored.
+ * - Server Component requests inside Docker use `INTERNAL_API_URL` (`http://backend:8000`).
  */
 
 import type { components, operations } from "@/types/api";
@@ -25,14 +21,27 @@ export type FoodOut = components["schemas"]["FoodOut"];
 export type TravelRouteOut = components["schemas"]["TravelRouteOut"];
 export type ArticleOut = components["schemas"]["ArticleOut"];
 export type WeatherOut = components["schemas"]["WeatherOut"];
+export type UserOut = components["schemas"]["UserOut"];
+export type AuthConfigOut = components["schemas"]["AuthConfigOut"];
+export type AdminPlaceOut = components["schemas"]["AdminPlaceOut"];
+export type UploadedImageOut = components["schemas"]["UploadedImageOut"];
+export type PlaceCreateIn = components["schemas"]["PlaceCreateIn"];
+export type PlaceUpdateIn = components["schemas"]["PlaceUpdateIn"];
+export type FoodCreateIn = components["schemas"]["FoodCreateIn"];
+export type FoodUpdateIn = components["schemas"]["FoodUpdateIn"];
+export type ArticleCreateIn = components["schemas"]["ArticleCreateIn"];
+export type ArticleUpdateIn = components["schemas"]["ArticleUpdateIn"];
+export type RouteCreateIn = components["schemas"]["RouteCreateIn"];
+export type RouteUpdateIn = components["schemas"]["RouteUpdateIn"];
 
 export type PlacesQuery = NonNullable<
   operations["list_places_api_v1_places_get"]["parameters"]["query"]
 >;
 export type ArticleSection = "culture" | "essentials" | "getting-around";
 export type TransportMode = "train" | "bus" | "tuk" | "car";
+export type ImageOwnerType = "place" | "food" | "article";
 
-const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 function getBaseUrl(): string {
   if (typeof window === "undefined") {
@@ -53,13 +62,35 @@ export class ApiError extends Error {
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${getBaseUrl()}${path}`, {
     ...init,
+    credentials: "include",
     cache: "no-store",
   });
   if (!res.ok) {
-    throw new ApiError(res.status, `API ${path} failed with status ${res.status}`);
+    let detail = `API ${path} failed with status ${res.status}`;
+    try {
+      const errBody = (await res.json()) as { detail?: string | { msg?: string }[] };
+      if (typeof errBody.detail === "string") {
+        detail = errBody.detail;
+      } else if (Array.isArray(errBody.detail) && errBody.detail[0]?.msg) {
+        detail = errBody.detail[0].msg;
+      }
+    } catch {
+      // keep default detail
+    }
+    throw new ApiError(res.status, detail);
   }
   return res.json() as Promise<T>;
 }
+
+function jsonRequest(method: string, body?: unknown): RequestInit {
+  return {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  };
+}
+
+// --- Public content ---
 
 export function getHealth(): Promise<HealthResponse> {
   return apiFetch<HealthResponse>("/api/v1/health");
@@ -122,4 +153,126 @@ export function getRoutes(params?: {
 
 export function getWeather(lat: number, lng: number): Promise<WeatherOut> {
   return apiFetch<WeatherOut>(`/api/v1/weather?lat=${lat}&lng=${lng}`);
+}
+
+// --- Auth ---
+
+export function getAuthConfig(): Promise<AuthConfigOut> {
+  return apiFetch<AuthConfigOut>("/api/v1/auth/config");
+}
+
+export function getMe(): Promise<UserOut> {
+  return apiFetch<UserOut>("/api/v1/auth/me");
+}
+
+export function registerUser(input: {
+  email: string;
+  password: string;
+  display_name: string;
+  country?: string;
+}): Promise<UserOut> {
+  return apiFetch<UserOut>("/api/v1/auth/register", jsonRequest("POST", input));
+}
+
+export function loginUser(input: { email: string; password: string }): Promise<UserOut> {
+  return apiFetch<UserOut>("/api/v1/auth/login", jsonRequest("POST", input));
+}
+
+export function refreshSession(): Promise<UserOut> {
+  return apiFetch<UserOut>("/api/v1/auth/refresh", { method: "POST" });
+}
+
+export function logoutUser(): Promise<{ status: string }> {
+  return apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" });
+}
+
+export function getGoogleLoginUrl(): string {
+  return `${PUBLIC_API_URL}/api/v1/auth/google`;
+}
+
+// --- Favourites ---
+
+export function getFavourites(): Promise<PlaceSummary[]> {
+  return apiFetch<PlaceSummary[]>("/api/v1/favourites");
+}
+
+export function addFavourite(placeId: number): Promise<{ status: string; place_id: number }> {
+  return apiFetch(`/api/v1/favourites/${placeId}`, { method: "POST" });
+}
+
+export function removeFavourite(placeId: number): Promise<{ status: string; place_id: number }> {
+  return apiFetch(`/api/v1/favourites/${placeId}`, { method: "DELETE" });
+}
+
+// --- Admin CRUD & Image Upload ---
+
+export function adminListPlaces(): Promise<AdminPlaceOut[]> {
+  return apiFetch<AdminPlaceOut[]>("/api/v1/admin/places");
+}
+
+export function adminCreatePlace(body: PlaceCreateIn): Promise<AdminPlaceOut> {
+  return apiFetch<AdminPlaceOut>("/api/v1/admin/places", jsonRequest("POST", body));
+}
+
+export function adminUpdatePlace(id: number, body: PlaceUpdateIn): Promise<AdminPlaceOut> {
+  return apiFetch<AdminPlaceOut>(`/api/v1/admin/places/${id}`, jsonRequest("PATCH", body));
+}
+
+export function adminDeletePlace(id: number): Promise<{ status: string; id: number }> {
+  return apiFetch(`/api/v1/admin/places/${id}`, { method: "DELETE" });
+}
+
+export function adminCreateFood(body: FoodCreateIn): Promise<FoodOut> {
+  return apiFetch<FoodOut>("/api/v1/admin/foods", jsonRequest("POST", body));
+}
+
+export function adminUpdateFood(id: number, body: FoodUpdateIn): Promise<FoodOut> {
+  return apiFetch<FoodOut>(`/api/v1/admin/foods/${id}`, jsonRequest("PATCH", body));
+}
+
+export function adminDeleteFood(id: number): Promise<{ status: string; id: number }> {
+  return apiFetch(`/api/v1/admin/foods/${id}`, { method: "DELETE" });
+}
+
+export function adminCreateArticle(body: ArticleCreateIn): Promise<ArticleOut> {
+  return apiFetch<ArticleOut>("/api/v1/admin/articles", jsonRequest("POST", body));
+}
+
+export function adminUpdateArticle(id: number, body: ArticleUpdateIn): Promise<ArticleOut> {
+  return apiFetch<ArticleOut>(`/api/v1/admin/articles/${id}`, jsonRequest("PATCH", body));
+}
+
+export function adminDeleteArticle(id: number): Promise<{ status: string; id: number }> {
+  return apiFetch(`/api/v1/admin/articles/${id}`, { method: "DELETE" });
+}
+
+export function adminCreateRoute(body: RouteCreateIn): Promise<TravelRouteOut> {
+  return apiFetch<TravelRouteOut>("/api/v1/admin/routes", jsonRequest("POST", body));
+}
+
+export function adminUpdateRoute(id: number, body: RouteUpdateIn): Promise<TravelRouteOut> {
+  return apiFetch<TravelRouteOut>(`/api/v1/admin/routes/${id}`, jsonRequest("PATCH", body));
+}
+
+export function adminDeleteRoute(id: number): Promise<{ status: string; id: number }> {
+  return apiFetch(`/api/v1/admin/routes/${id}`, { method: "DELETE" });
+}
+
+export function adminUploadImage(params: {
+  ownerType: ImageOwnerType;
+  ownerId: number;
+  file: File;
+  altText?: string;
+  replaceExisting?: boolean;
+}): Promise<UploadedImageOut> {
+  const form = new FormData();
+  form.append("owner_type", params.ownerType);
+  form.append("owner_id", String(params.ownerId));
+  form.append("alt_text", params.altText ?? "");
+  form.append("replace_existing", String(params.replaceExisting ?? true));
+  form.append("file", params.file);
+  return apiFetch<UploadedImageOut>("/api/v1/admin/images", {
+    method: "POST",
+    body: form,
+  });
 }
