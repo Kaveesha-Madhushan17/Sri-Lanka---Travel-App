@@ -101,6 +101,51 @@
   animation-fill-mode: forwards;
 }
 
+@keyframes hero-gold-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.95))
+      drop-shadow(0 0 18px rgba(251, 191, 36, 0.55))
+      drop-shadow(0 0 42px rgba(245, 158, 11, 0.35));
+  }
+  50% {
+    filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.95))
+      drop-shadow(0 0 30px rgba(253, 224, 71, 0.95))
+      drop-shadow(0 0 64px rgba(245, 158, 11, 0.7));
+  }
+}
+
+@keyframes hero-ivory-pulse {
+  0%,
+  100% {
+    text-shadow:
+      0 6px 26px rgba(0, 0, 0, 0.98),
+      0 0 22px rgba(255, 255, 255, 0.5),
+      0 0 44px rgba(251, 191, 36, 0.4);
+  }
+  50% {
+    text-shadow:
+      0 6px 26px rgba(0, 0, 0, 0.98),
+      0 0 34px rgba(255, 255, 255, 0.9),
+      0 0 70px rgba(251, 191, 36, 0.78);
+  }
+}
+
+.hero-glow-gold {
+  animation: hero-gold-pulse 3.2s ease-in-out infinite;
+}
+
+.hero-glow-ivory {
+  animation: hero-ivory-pulse 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-glow-gold,
+  .hero-glow-ivory {
+    animation: none;
+  }
+}
+
 /* Safeguard Leaflet map tiles & controls against Tailwind CSS v4 preflight resets */
 .leaflet-container {
   z-index: 0;

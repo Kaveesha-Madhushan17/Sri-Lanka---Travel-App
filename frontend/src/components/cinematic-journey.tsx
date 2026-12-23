@@ -375,11 +375,21 @@ export function CinematicJourney() {
   });
 
   useEffect(() => {
-    setActiveSceneIndex(computeSceneIndex(scrollYProgress.get()));
+    const syncFromScroll = () => {
+      if (window.scrollY <= 30) {
+        setActiveSceneIndex(-1);
+        return;
+      }
+      setActiveSceneIndex(computeSceneIndex(scrollYProgress.get()));
+    };
+
+    syncFromScroll();
+    window.addEventListener("scroll", syncFromScroll, { passive: true });
+    return () => window.removeEventListener("scroll", syncFromScroll);
   }, [scrollYProgress]);
 
   useMotionValueEvent(scrollYProgress, "change", (latest) => {
-    const next = computeSceneIndex(latest);
+    const next = window.scrollY <= 30 ? -1 : computeSceneIndex(latest);
     setActiveSceneIndex((prev) => (prev === next ? prev : next));
   });
 
@@ -512,15 +522,16 @@ export function CinematicJourney() {
         {/* Foreground Sigiriya Stone Lion Portal (flat edge-to-edge, dark glowing mouth at rest) */}
         <SigiriyaLionPortalLayer scrollYProgress={scrollYProgress} />
 
-        {/* SINGLE AnimatePresence switch: Outside Lion Gate Split Poster OR Inside Active Scene Card */}
-        <AnimatePresence mode="wait">
+        {/* Outside Lion Gate Split Poster vs Inside Active Scene Card:
+            Avoid `mode="wait"` so rapid scroll-up never deadlocks an exiting scene card! */}
+        <AnimatePresence initial={false}>
           {activeSceneIndex === -1 ? (
             <motion.div
               key="lion-gate-intro"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              exit={{ opacity: 0, transition: { duration: 0.18 } }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
               className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between px-6 pb-7 pt-20 text-white sm:px-10 sm:pb-9"
             >
               {/* Mobile fallback title (< md): compact top header so the Lion's face & mouth stay clear */}
@@ -528,7 +539,7 @@ export function CinematicJourney() {
                 <span className="text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-200 drop-shadow">
                   The Lion Gate · Sigiriya
                 </span>
-                <h1 className="mt-1 font-display text-4xl font-semibold leading-tight drop-shadow-[0_4px_20px_rgba(0,0,0,0.9)]">
+                <h1 className="hero-glow-ivory mt-1 font-display text-4xl font-semibold leading-tight">
                   <span className="font-normal italic text-amber-200">Discover</span> Sri Lanka
                 </h1>
                 <p className="mt-1 text-sm font-medium tracking-normal text-white/90 drop-shadow">
@@ -545,28 +556,28 @@ export function CinematicJourney() {
                   className="pointer-events-none absolute -inset-x-10 inset-y-0 -z-10"
                   style={{
                     background:
-                      "radial-gradient(ellipse 30% 42% at 17% 50%, rgba(0,0,0,0.62) 0%, transparent 72%), radial-gradient(ellipse 30% 42% at 83% 50%, rgba(0,0,0,0.62) 0%, transparent 72%)",
+                      "radial-gradient(ellipse 30% 42% at 17% 50%, rgba(0,0,0,0.65) 0%, transparent 72%), radial-gradient(ellipse 30% 42% at 83% 50%, rgba(0,0,0,0.65) 0%, transparent 72%)",
                   }}
                 />
 
-                {/* Left Gate: Luminous Golden "Discover" */}
+                {/* Left Gate: Breathing Golden-Glow "Discover" */}
                 <motion.div
                   style={{ x: leftGateX, opacity: gateOpacity }}
-                  initial={{ opacity: 0, x: -28 }}
+                  initial={{ opacity: 0, x: -24 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -72 }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  exit={{ opacity: 0, x: -56, transition: { duration: 0.18 } }}
+                  transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                   className="col-span-4 flex flex-col items-end pr-4 text-right will-change-transform lg:pr-8"
                 >
-                  <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/35 bg-black/50 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-200 shadow-md backdrop-blur-sm">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" aria-hidden="true" />
+                  <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-black/55 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-200 shadow-md backdrop-blur-sm">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" aria-hidden="true" />
                     The Lion Gate · Sigiriya
                   </span>
-                  <h1 className="bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 bg-clip-text pb-1 font-display text-[clamp(3.3rem,2.4rem+3.8vw,6rem)] font-semibold italic leading-[0.98] tracking-tight text-transparent drop-shadow-[0_6px_26px_rgba(0,0,0,0.95)] [filter:drop-shadow(0_0_22px_rgba(251,191,36,0.45))]">
+                  <h1 className="hero-glow-gold bg-gradient-to-b from-amber-50 via-amber-300 to-amber-500 bg-clip-text pb-1 font-display text-[clamp(3.3rem,2.4rem+3.8vw,6rem)] font-semibold italic leading-[0.98] tracking-tight text-transparent">
                     Discover
                   </h1>
                   <span
-                    className="mt-2.5 h-[2px] w-28 rounded-full bg-gradient-to-l from-amber-400 via-amber-200 to-transparent shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                    className="mt-2.5 h-[2px] w-32 rounded-full bg-gradient-to-l from-amber-300 via-amber-200 to-transparent shadow-[0_0_16px_rgba(251,191,36,0.95)]"
                     aria-hidden="true"
                   />
                 </motion.div>
@@ -574,27 +585,27 @@ export function CinematicJourney() {
                 {/* Center 4 columns left 100% empty so the Lion's eyes, nose, mane & mouth shine unobstructed */}
                 <div className="col-span-4" aria-hidden="true" />
 
-                {/* Right Gate: Luminous White "Sri Lanka" + Sinhala/Tamil */}
+                {/* Right Gate: Breathing Luminous "Sri Lanka" + Sinhala/Tamil */}
                 <motion.div
                   style={{ x: rightGateX, opacity: gateOpacity }}
-                  initial={{ opacity: 0, x: 28 }}
+                  initial={{ opacity: 0, x: 24 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 72 }}
-                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  exit={{ opacity: 0, x: 56, transition: { duration: 0.18 } }}
+                  transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
                   className="col-span-4 flex flex-col items-start pl-4 text-left will-change-transform lg:pl-8"
                 >
-                  <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/50 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/95 shadow-md backdrop-blur-sm">
+                  <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/30 bg-black/55 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-white/95 shadow-md backdrop-blur-sm">
                     Pearl of the Indian Ocean
                   </span>
-                  <span className="font-display text-[clamp(3.3rem,2.4rem+3.8vw,6rem)] font-bold leading-[0.98] tracking-tight text-white [text-shadow:0_6px_28px_rgba(0,0,0,0.98),0_0_32px_rgba(251,191,36,0.38)]">
+                  <span className="hero-glow-ivory font-display text-[clamp(3.3rem,2.4rem+3.8vw,6rem)] font-bold leading-[0.98] tracking-tight text-white">
                     Sri Lanka
                   </span>
                   <span
-                    className="mt-2.5 h-[2px] w-28 rounded-full bg-gradient-to-r from-amber-400 via-white/80 to-transparent shadow-[0_0_12px_rgba(251,191,36,0.65)]"
+                    className="mt-2.5 h-[2px] w-32 rounded-full bg-gradient-to-r from-amber-300 via-white/90 to-transparent shadow-[0_0_16px_rgba(251,191,36,0.9)]"
                     aria-hidden="true"
                   />
                   {/* tracking-normal preserves exact Sinhala & Tamil ligature shaping */}
-                  <p className="mt-2.5 rounded-full bg-black/40 px-3.5 py-1 text-sm font-medium tracking-normal text-amber-100 backdrop-blur-sm lg:text-base">
+                  <p className="mt-2.5 rounded-full border border-amber-200/20 bg-black/45 px-3.5 py-1 text-sm font-medium tracking-normal text-amber-100 shadow-[0_0_16px_rgba(251,191,36,0.2)] backdrop-blur-sm lg:text-base">
                     ශ්‍රී ලංකාව · இலங்கை
                   </p>
                 </motion.div>
@@ -643,10 +654,10 @@ export function CinematicJourney() {
           ) : activeScene ? (
             <motion.div
               key={activeScene.slug}
-              initial={{ opacity: 0, y: 34, scale: 0.96 }}
+              initial={{ opacity: 0, y: 26, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -24, scale: 1.03 }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              exit={{ opacity: 0, y: -16, transition: { duration: 0.16 } }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
               className="pointer-events-none absolute inset-x-0 bottom-12 z-30 mx-auto max-w-6xl px-6 sm:bottom-14 sm:px-10"
             >
               <div className="flex flex-col items-start justify-between gap-6 lg:mr-52 lg:flex-row lg:items-end">
