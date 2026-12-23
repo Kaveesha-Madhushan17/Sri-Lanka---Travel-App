@@ -1,8 +1,7 @@
 "use client";
 // Leaflet map component. Must ONLY be imported on the client via
 // `next/dynamic(..., { ssr: false })` because Leaflet accesses `window` on import.
-
-import "leaflet/dist/leaflet.css";
+// Leaflet's CSS is loaded globally in `app/layout.tsx`.
 
 import Link from "next/link";
 import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";

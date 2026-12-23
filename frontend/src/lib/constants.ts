@@ -25,3 +25,17 @@ export const CATEGORY_COLORS: Record<string, string> = {
   city: "#7c3aed", // purple
 };
 
+// Day index (0-based) -> distinct colour shared between Day Tabs and ItineraryMap markers.
+export const DAY_COLORS = [
+  "#1f6f4a", // Day 1: Ceylon tea green
+  "#0284c7", // Day 2: ocean blue
+  "#d97706", // Day 3: spice amber
+  "#7c3aed", // Day 4: highland violet
+  "#0d9488", // Day 5: coastal teal
+  "#e11d48", // Day 6: hibiscus rose
+  "#4f46e5", // Day 7: indigo
+  "#65a30d", // Day 8: paddy lime
+  "#ea580c", // Day 9: sunset orange
+  "#0891b2", // Day 10: lagoon cyan
+] as const;
+
