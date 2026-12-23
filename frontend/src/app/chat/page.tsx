@@ -218,7 +218,7 @@ export default function ChatPage() {
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
-              <h1 className="text-base font-bold leading-tight text-foreground">
+              <h1 className="font-display text-lg font-semibold leading-tight text-foreground">
                 Tour Sri AI Concierge
               </h1>
               <p className="text-xs text-muted-foreground">

@@ -1,8 +1,8 @@
 // /essentials — ETA visa, money/ATMs, SIM cards, emergency numbers, and safety.
 import type { Metadata } from "next";
-import { ShieldCheck } from "lucide-react";
 
 import { ArticleList } from "@/components/article-section-view";
+import { PageHero } from "@/components/page-hero";
 import { getArticles } from "@/lib/api/client";
 
 export const metadata: Metadata = {
@@ -15,22 +15,19 @@ export default async function EssentialsPage() {
   const articles = await getArticles("essentials");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
-      <header className="space-y-2">
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
-          <ShieldCheck className="h-4 w-4" />
-          Before You Go
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">
-          Travel Essentials
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Everything practical you need to sort out before landing — visa, cash and ATMs, airport
-          SIM cards, emergency hotlines and health/safety basics.
-        </p>
-      </header>
+    <div>
+      <PageHero
+        eyebrow="Before You Land"
+        sinhalaTag="අත්‍යවශ්‍ය තොරතුරු"
+        title="Travel Essentials"
+        subtitle="Everything practical to sort out before touchdown — ETA tourist visa, Sri Lankan Rupees & ATMs, airport SIM cards, emergency hotlines and safety basics."
+        backgroundImage="/scenes/sigiriya.jpg"
+        stats={[`${articles.length} Practical Briefings`, "Visa & Money", "SIMs & Safety"]}
+      />
 
-      <ArticleList articles={articles} />
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <ArticleList articles={articles} />
+      </div>
     </div>
   );
 }

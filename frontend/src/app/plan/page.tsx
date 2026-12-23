@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { PageHero } from "@/components/page-hero";
 import { useToast } from "@/components/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -366,48 +367,42 @@ export default function PlanTripPage() {
   const staysList = plan ? plan.itinerary.filter((d) => d.stay != null) : [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      {/* Compact Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1.5">
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
-            <Sparkles className="h-4 w-4" />
-            4-Agent LangGraph Workflow
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-            AI Sri Lanka Trip Planner
-          </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            <strong>Route Scout</strong>, <strong>Weather Guard</strong>,{" "}
-            <strong>Itinerary Architect</strong>, and <strong>Budget Critic</strong> build your
-            monsoon-aware route, live weather backups, and verified budget.
-          </p>
-        </div>
+    <div>
+      <PageHero
+        eyebrow="4-Agent LangGraph Workflow"
+        sinhalaTag="AI චාරිකා සැලසුම්කරු"
+        title="AI Sri Lanka Trip Planner"
+        subtitle="Route Scout, Weather Guard, Itinerary Architect, and Budget Critic collaborate to craft your monsoon-aware route, live weather backups, stays and verified USD/LKR budget."
+        backgroundImage="/scenes/nine-arch-bridge.jpg"
+        stats={["4 Collaborating Agents", "Live Open-Meteo Weather", "DB-Verified Fees & Stays"]}
+        actions={
+          <Button
+            type="button"
+            variant="gold"
+            disabled={loading}
+            className="rounded-full"
+            onClick={() => {
+              setDays(7);
+              setInterests(["nature"]);
+              setBudget("medium");
+              setStartCity("Colombo");
+              setMonth(3);
+              runPlanner({
+                days: 7,
+                interests: ["nature"],
+                budget: "medium",
+                start_city: "Colombo",
+                month: 3,
+              });
+            }}
+          >
+            <Compass className="h-4 w-4" />
+            Try 7-Day Nature (March)
+          </Button>
+        }
+      />
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={loading}
-          onClick={() => {
-            setDays(7);
-            setInterests(["nature"]);
-            setBudget("medium");
-            setStartCity("Colombo");
-            setMonth(3);
-            runPlanner({
-              days: 7,
-              interests: ["nature"],
-              budget: "medium",
-              start_city: "Colombo",
-              month: 3,
-            });
-          }}
-        >
-          <Compass className="h-4 w-4" />
-          Try 7-Day Nature (March)
-        </Button>
-      </header>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
 
       {/* Auto-Collapsible Preferences Bar / Form */}
       {plan && !formExpanded ? (
@@ -1288,6 +1283,7 @@ export default function PlanTripPage() {
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

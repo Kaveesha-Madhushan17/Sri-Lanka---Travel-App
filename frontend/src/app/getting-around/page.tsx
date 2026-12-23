@@ -1,8 +1,8 @@
 // /getting-around — Main Sri Lanka train/bus/car routes + practical transport guides.
 import type { Metadata } from "next";
-import { TrainFront } from "lucide-react";
 
 import { ArticleList } from "@/components/article-section-view";
+import { PageHero } from "@/components/page-hero";
 import { RoutesExplorer } from "@/components/routes-explorer";
 import { getArticles, getRoutes } from "@/lib/api/client";
 
@@ -19,34 +19,41 @@ export default async function GettingAroundPage() {
   ]);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-12 px-4 py-10">
-      <header className="space-y-2">
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
-          <TrainFront className="h-4 w-4" />
-          Transport Guide
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">
-          Getting Around Sri Lanka
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Compare scenic trains, expressway buses and private drivers across Sri Lanka&apos;s main
-          travel corridors, plus honest advice on tuk-tuks, PickMe and Uber.
-        </p>
-      </header>
+    <div>
+      <PageHero
+        eyebrow="Island Transport"
+        sinhalaTag="ප්‍රවාහන මාර්ග"
+        title="Getting Around Sri Lanka"
+        subtitle="Compare scenic hill-country trains, expressway buses and private drivers across Sri Lanka's main corridors, plus practical advice on tuk-tuks, PickMe and Uber."
+        backgroundImage="/scenes/nine-arch-bridge.jpg"
+        stats={[`${routes.length} Verified Routes`, "Train · Bus · Private Car", `${articles.length} Local Guides`]}
+      />
 
-      <section aria-labelledby="routes-heading" className="space-y-4">
-        <h2 id="routes-heading" className="text-2xl font-bold tracking-tight">
-          Main intercity routes
-        </h2>
-        <RoutesExplorer routes={routes} />
-      </section>
+      <div className="mx-auto max-w-6xl space-y-14 px-4 py-10 sm:px-6">
+        <section aria-labelledby="routes-heading" className="space-y-4">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+              Intercity Corridors
+            </p>
+            <h2 id="routes-heading" className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              Main intercity routes
+            </h2>
+          </div>
+          <RoutesExplorer routes={routes} />
+        </section>
 
-      <section aria-labelledby="tips-heading" className="space-y-4">
-        <h2 id="tips-heading" className="text-2xl font-bold tracking-tight">
-          Local transport tips
-        </h2>
-        <ArticleList articles={articles} />
-      </section>
+        <section aria-labelledby="tips-heading" className="space-y-5">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+              Practical Advice
+            </p>
+            <h2 id="tips-heading" className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+              Local transport tips
+            </h2>
+          </div>
+          <ArticleList articles={articles} />
+        </section>
+      </div>
     </div>
   );
 }

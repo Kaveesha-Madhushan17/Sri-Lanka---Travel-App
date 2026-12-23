@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, ImageUp, Plus, Shield, Trash2 } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { PageHero } from "@/components/page-hero";
 import { useToast } from "@/components/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -381,56 +382,62 @@ export default function AdminPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
-            <Shield className="h-4 w-4" />
-            Admin Dashboard
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-primary">Manage Tour Sri</h1>
-        </div>
-        <Badge variant={cloudinaryReady ? "default" : "outline"}>
-          Cloudinary: {cloudinaryReady ? "Connected" : "Not configured"}
-        </Badge>
-      </header>
+    <div>
+      <PageHero
+        eyebrow="Content Studio"
+        sinhalaTag="පරිපාලන පුවරුව"
+        title="Manage Tour Sri"
+        subtitle="Upload real Cloudinary photography and curate verified destinations, dishes, cultural guides, and intercity travel routes."
+        stats={[
+          `${places.length} Places`,
+          `${foods.length} Foods`,
+          `${articles.length} Articles`,
+          `${routes.length} Routes`,
+        ]}
+        actions={
+          <Badge variant={cloudinaryReady ? "gold" : "outline"} className="px-3 py-1 text-xs">
+            Cloudinary: {cloudinaryReady ? "Connected" : "Not configured"}
+          </Badge>
+        }
+      />
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b pb-3">
-        {tabs.map((t) => (
-          <Button
-            key={t.key}
-            type="button"
-            size="sm"
-            variant={tab === t.key ? "default" : "outline"}
-            onClick={() => {
-              setTab(t.key);
-              setStatusMsg(null);
-              setErrorMsg(null);
-            }}
+      <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
+        {/* Tabs */}
+        <div className="flex flex-wrap gap-2 border-b pb-3">
+          {tabs.map((t) => (
+            <Button
+              key={t.key}
+              type="button"
+              size="sm"
+              variant={tab === t.key ? "default" : "outline"}
+              onClick={() => {
+                setTab(t.key);
+                setStatusMsg(null);
+                setErrorMsg(null);
+              }}
+            >
+              {t.label}
+            </Button>
+          ))}
+        </div>
+
+        {statusMsg && (
+          <div
+            role="status"
+            className="flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-900 dark:text-emerald-200"
           >
-            {t.label}
-          </Button>
-        ))}
-      </div>
-
-      {statusMsg && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-900"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span className="break-all">{statusMsg}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div
-          role="alert"
-          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900"
-        >
-          {errorMsg}
-        </div>
-      )}
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span className="break-all">{statusMsg}</span>
+          </div>
+        )}
+        {errorMsg && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-900 dark:text-red-200"
+          >
+            {errorMsg}
+          </div>
+        )}
 
       {/* TAB 1: Cloudinary Image Upload */}
       {tab === "images" && (
@@ -1050,6 +1057,7 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

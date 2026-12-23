@@ -3,42 +3,46 @@
 /* Enable class-based dark mode (`html.dark`) in Tailwind CSS v4 */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Design tokens (CSS variables) used by shadcn/ui.
-   Light mode: Ceylon tea-green primary, warm sand background. */
+/* ============================================================================
+   TOUR SRI — "CEYLON SANCTUARY" DESIGN SYSTEM (Theme 1: Warm Editorial Luxury)
+   Light Mode: Warm Limestone Sand, Deep Ceylon Emerald & Temple Brass Gold.
+   Dark Mode:  Rainforest Obsidian, Luminous Emerald & Warm Temple Gold.
+   ============================================================================ */
 :root {
-  --background: #fbfaf6;
-  --foreground: #1c2a22;
+  --background: #faf8f3;
+  --foreground: #15221b;
   --card: #ffffff;
-  --card-foreground: #1c2a22;
-  --primary: #1f6f4a;
+  --card-foreground: #15221b;
+  --primary: #14533c;
   --primary-foreground: #ffffff;
-  --muted: #eef1ea;
-  --muted-foreground: #5b6b61;
-  --accent: #e3efe6;
-  --accent-foreground: #1c2a22;
-  --border: #dde3da;
-  --input: #dde3da;
-  --ring: #1f6f4a;
+  --gold: #c88a2e;
+  --muted: #f1efe8;
+  --muted-foreground: #55665c;
+  --accent: #e6f0ea;
+  --accent-foreground: #143628;
+  --border: #e2ddd2;
+  --input: #dcd6c8;
+  --ring: #14533c;
 }
 
-/* Dark mode: deep rainforest obsidian + luminous Ceylon emerald */
 .dark {
-  --background: #0a120e;
+  --background: #08100c;
   --foreground: #edf4ef;
-  --card: #111d17;
+  --card: #0f1b15;
   --card-foreground: #edf4ef;
   --primary: #34d399;
-  --primary-foreground: #062116;
-  --muted: #16241d;
-  --muted-foreground: #96ab9e;
-  --accent: #183024;
-  --accent-foreground: #edf4ef;
-  --border: #22362b;
-  --input: #22362b;
+  --primary-foreground: #052116;
+  --gold: #fbbf24;
+  --muted: #14221b;
+  --muted-foreground: #93a89b;
+  --accent: #162d21;
+  --accent-foreground: #e6f5ec;
+  --border: #1f3429;
+  --input: #233a2e;
   --ring: #34d399;
 }
 
-/* Expose variables as Tailwind tokens, e.g. bg-primary, font-display, font-sans. */
+/* Expose tokens as Tailwind utilities (`bg-primary`, `text-gold`, `font-display`, etc.) */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -46,6 +50,7 @@
   --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-gold: var(--gold);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -67,7 +72,7 @@
   body {
     background: var(--background);
     color: var(--foreground);
-    transition: background-color 200ms ease, color 200ms ease;
+    transition: background-color 220ms ease, color 220ms ease;
   }
 }
 

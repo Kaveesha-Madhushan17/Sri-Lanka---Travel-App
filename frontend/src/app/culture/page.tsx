@@ -1,8 +1,8 @@
 // /culture — Sri Lankan culture, temple dress code, Buddha image rules, and Poya days.
 import type { Metadata } from "next";
-import { Landmark } from "lucide-react";
 
 import { ArticleList } from "@/components/article-section-view";
+import { PageHero } from "@/components/page-hero";
 import { getArticles } from "@/lib/api/client";
 
 export const metadata: Metadata = {
@@ -15,22 +15,19 @@ export default async function CulturePage() {
   const articles = await getArticles("culture");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
-      <header className="space-y-2">
-        <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
-          <Landmark className="h-4 w-4" />
-          Respectful Travel
-        </p>
-        <h1 className="text-3xl font-bold tracking-tight text-primary sm:text-4xl">
-          Culture &amp; Etiquette
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          Simple cultural rules every first-time visitor should know before entering temples,
-          visiting on Poya days, or greeting locals.
-        </p>
-      </header>
+    <div>
+      <PageHero
+        eyebrow="Respectful Travel"
+        sinhalaTag="සංස්කෘතිය සහ ආචාර ධර්ම"
+        title="Culture & Etiquette"
+        subtitle="Essential customs every thoughtful traveller should know before entering sacred temples, visiting on full-moon Poya days, or greeting locals."
+        backgroundImage="/scenes/temple-of-the-tooth.jpg"
+        stats={[`${articles.length} Cultural Guides`, "Temple Dress Code", "Poya Day Rules"]}
+      />
 
-      <ArticleList articles={articles} />
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <ArticleList articles={articles} />
+      </div>
     </div>
   );
 }
