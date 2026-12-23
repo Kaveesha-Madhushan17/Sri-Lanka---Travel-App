@@ -81,14 +81,37 @@ async def stream_rag_answer(
     store = get_vector_store(store_override)
 
     try:
-        query_vec = await embeddings.embed_text(question, task_type="RETRIEVAL_QUERY")
-        hits = await store.search(query_vec, top_k=settings.rag_top_k, db=db)
+        if await store.uses_integrated_embeddings():
+            # Pinecone 2026 Document Schema embeds the query server-side!
+            hits = await store.search(
+                None,
+                top_k=settings.rag_top_k,
+                db=db,
+                query_text=question,
+            )
+            # llama-text-embed-v2 cosine scores sit lower than Gemini embeddings;
+            # 0.35 cleanly keeps multi-topic Tour Sri hits (~0.38-0.85) while filtering out-of-DB queries (<0.25).
+            threshold = min(settings.rag_similarity_threshold, 0.35)
+        else:
+            dims = await store.get_dimensions()
+            query_vec = await embeddings.embed_text(
+                question,
+                task_type="RETRIEVAL_QUERY",
+                dimensions=dims,
+            )
+            hits = await store.search(
+                query_vec,
+                top_k=settings.rag_top_k,
+                db=db,
+                query_text=question,
+            )
+            threshold = settings.rag_similarity_threshold
     except (embeddings.EmbeddingError, VectorStoreError) as exc:
         yield _sse("error", {"detail": str(exc)})
         return
 
     # Filter chunks that meet the relevance threshold.
-    relevant = [h for h in hits if h.score >= settings.rag_similarity_threshold]
+    relevant = [h for h in hits if h.score >= threshold]
 
     # --- Path A: Verified Tour Sri Database Hit ---
     if relevant:
