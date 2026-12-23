@@ -1,0 +1,72 @@
+[
+  {
+    "slug": "rice-and-curry",
+    "name": "Rice & Curry (Bath saha Malu)",
+    "description": "The daily staple of Sri Lanka: steamed red or white rice served with 4 to 8 side dishes — typically dhal (parippu), a leafy greens mallung, vegetable curries, papadam, pol sambol and optional fish or chicken curry.",
+    "spice_level": 3,
+    "where_to_try": "Local 'rice & curry' lunch buffets ('hotels' / bath kade) in any town, Kandy market eateries, and family guesthouses."
+  },
+  {
+    "slug": "kottu-roti",
+    "name": "Kottu Roti",
+    "description": "Sri Lanka's iconic evening street food: flaky godamba roti chopped rhythmically on a hot iron griddle with vegetables, egg, spices, curry gravy and optional chicken, cheese or beef.",
+    "spice_level": 3,
+    "where_to_try": "Roadside kottu stalls after 18:00 across Colombo, Galle, Kandy and Ella; ask for 'less spicy' if preferred."
+  },
+  {
+    "slug": "hoppers",
+    "name": "Hoppers (Appa)",
+    "description": "Bowl-shaped fermented rice-flour and coconut-milk pancakes with crispy lacy edges and a soft centre. Try them plain, with an egg cracked into the middle (egg hopper), or sweet with jaggery (pani appa).",
+    "spice_level": 2,
+    "where_to_try": "Breakfast or dinner at local eateries, guesthouses and Colombo cafés; eaten with lunu miris or seeni sambol."
+  },
+  {
+    "slug": "string-hoppers",
+    "name": "String Hoppers (Idiyappam)",
+    "description": "Steamed nests of fine rice-flour noodles served hot for breakfast or dinner, paired with mild potato curry (kiri hodi), dhal and spicy pol sambol.",
+    "spice_level": 2,
+    "where_to_try": "Guesthouse breakfasts island-wide and Tamil/Muslim cafés in Colombo, Kandy and Jaffna."
+  },
+  {
+    "slug": "lamprais",
+    "name": "Lamprais",
+    "description": "A Dutch Burgher heritage dish: fragrant stock-cooked rice, slow-cooked mixed meat curry, ash plantain, brinjal moju, frikkadels (meatballs) and blachan wrapped and baked in a banana leaf.",
+    "spice_level": 3,
+    "where_to_try": "Dutch Burgher Union (Colombo), established bakeries in Colombo and Galle Fort (usually lunch only)."
+  },
+  {
+    "slug": "pol-sambol",
+    "name": "Pol Sambol",
+    "description": "Freshly grated coconut pounded with red chilli flakes, shallots, Maldive fish (optional — omit for vegetarian/vegan), lime juice and salt. Served alongside almost every Sri Lankan meal.",
+    "spice_level": 4,
+    "where_to_try": "Everywhere — served with rice & curry, hoppers, string hoppers and roast paan (crusty local bread)."
+  },
+  {
+    "slug": "wood-apple-juice",
+    "name": "Wood Apple Juice (Divul)",
+    "description": "A unique sweet-tart, earthy smoothie blended from the dark pulp of the hard-shelled wood apple fruit with water or coconut milk and jaggery/sugar. Refreshing in tropical heat.",
+    "spice_level": 1,
+    "where_to_try": "Juice bars, Pola (weekly markets) and highway rest stops across the Dry Zone and Colombo."
+  },
+  {
+    "slug": "kiribath-lunu-miris",
+    "name": "Kiribath & Lunu Miris",
+    "description": "Creamy milk rice cooked in thick coconut milk and cut into diamond slices — traditionally eaten on auspicious mornings and New Year — balanced by fiery crushed-chilli onion relish (lunu miris).",
+    "spice_level": 4,
+    "where_to_try": "Guesthouse breakfasts, Colombo morning stalls, and traditional restaurants on the 1st of each month."
+  },
+  {
+    "slug": "isso-wade",
+    "name": "Isso Wade (Prawn Fritters)",
+    "description": "Crunchy lentil patties topped with whole spiced prawns and curry leaves, fried fresh on the spot.",
+    "spice_level": 3,
+    "where_to_try": "Evening street-food carts along Galle Face Green in Colombo and beachside stalls in Negombo."
+  },
+  {
+    "slug": "king-coconut",
+    "name": "King Coconut (Thambili)",
+    "description": "Bright orange Sri Lankan native coconut packed with naturally sweet, hydrating electrolyte-rich water — the safest and freshest drink on hot travel days.",
+    "spice_level": 1,
+    "where_to_try": "Roadside stalls everywhere across the island (usually LKR 150–300)."
+  }
+]

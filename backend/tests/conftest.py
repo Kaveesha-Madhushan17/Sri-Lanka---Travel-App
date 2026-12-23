@@ -20,7 +20,7 @@ from app.core.config import settings
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import Category, Image, Place, Region
+from app.models import Article, Category, Food, Image, Place, Region, TravelRoute
 
 DEV_URL = make_url(settings.database_url)
 TEST_URL = DEV_URL.set(database=f"{DEV_URL.database}_test")
@@ -57,6 +57,22 @@ async def _reset_schema_and_insert_data() -> None:
         )
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+        # Match migration 0002 so tests exercise the exact same GIN search index.
+        await conn.execute(
+            text(
+                """
+                CREATE INDEX ix_places_search ON places USING gin (
+                    to_tsvector(
+                        'english',
+                        coalesce(name, '') || ' ' ||
+                        coalesce(short_description, '') || ' ' ||
+                        coalesce(description, '') || ' ' ||
+                        immutable_array_to_string(tags, ' ')
+                    )
+                );
+                """
+            )
+        )
 
     async with TestSession() as db:
         south = Region(
@@ -156,6 +172,63 @@ async def _reset_schema_and_insert_data() -> None:
                 alt_text="Sigiriya",
                 sort_order=0,
             )
+        )
+
+        kottu = Food(
+            slug="kottu-roti",
+            name="Kottu Roti",
+            description="Chopped flatbread stir-fried on a hot griddle.",
+            spice_level=3,
+            where_to_try="Roadside stalls after 18:00.",
+        )
+        db.add(kottu)
+        await db.flush()
+        db.add(
+            Image(
+                owner_type="food",
+                owner_id=kottu.id,
+                url="https://example.com/kottu.jpg",
+                alt_text="Kottu Roti",
+                sort_order=0,
+            )
+        )
+        db.add_all(
+            [
+                Article(
+                    slug="temple-dress-code",
+                    title="Temple Dress Code",
+                    section="culture",
+                    content="Cover shoulders and knees.",
+                ),
+                Article(
+                    slug="eta-visa",
+                    title="ETA Visa",
+                    section="essentials",
+                    content="Apply on the official portal.",
+                ),
+                Article(
+                    slug="tuktuk-fares",
+                    title="Tuk-Tuk Fares",
+                    section="getting-around",
+                    content="Use PickMe to check fair prices.",
+                ),
+                TravelRoute(
+                    from_location="Colombo",
+                    to_location="Kandy",
+                    mode="train",
+                    duration_minutes=165,
+                    approx_cost_lkr=1500,
+                    notes="Scenic climb into the hills.",
+                ),
+                TravelRoute(
+                    from_location="Colombo",
+                    to_location="Kandy",
+                    mode="bus",
+                    duration_minutes=210,
+                    approx_cost_lkr=650,
+                    notes="Frequent A/C buses from Pettah.",
+                ),
+            ]
         )
         await db.commit()
 

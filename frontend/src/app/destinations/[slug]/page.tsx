@@ -8,6 +8,7 @@ import { ArrowLeft, Calendar, Clock, Lightbulb, MapPin, Ticket } from "lucide-re
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { WeatherWidget } from "@/components/weather-widget";
 import { getPlaceBySlug } from "@/lib/api/client";
 
 type Props = {
@@ -141,6 +142,9 @@ export default async function PlaceDetailPage({ params }: Props) {
           </CardContent>
         </Card>
       </section>
+
+      {/* Live weather widget (proxied & cached by the backend via Open-Meteo) */}
+      <WeatherWidget lat={place.latitude} lng={place.longitude} placeName={place.name} />
 
       {/* Full description */}
       <section className="space-y-3">

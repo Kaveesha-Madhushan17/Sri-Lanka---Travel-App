@@ -115,12 +115,22 @@ export default async function DestinationsPage({
             <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
               <p className="font-medium">No destinations matched those filters.</p>
               <p className="max-w-md text-sm text-muted-foreground">
-                Try clearing one of the filters or picking a different travel month in the Season
-                Guide below.
+                {q && (category || region || month)
+                  ? `Your search "${q}" is currently narrowed by active category, region, or month filters.`
+                  : "Try clearing one of the filters or picking a different travel month in the Season Guide below."}
               </p>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/destinations">Reset all filters</Link>
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                {q && (category || region || month) && (
+                  <Button asChild size="sm">
+                    <Link href={`/destinations?q=${encodeURIComponent(q)}`}>
+                      Search &ldquo;{q}&rdquo; across all places
+                    </Link>
+                  </Button>
+                )}
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/destinations">Reset all filters</Link>
+                </Button>
+              </div>
             </CardContent>
           </Card>
         )}

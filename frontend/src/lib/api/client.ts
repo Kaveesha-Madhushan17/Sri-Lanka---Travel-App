@@ -21,9 +21,16 @@ export type ImageOut = components["schemas"]["ImageOut"];
 export type PlaceSummary = components["schemas"]["PlaceSummary"];
 export type PlaceDetail = components["schemas"]["PlaceDetail"];
 export type PlaceList = components["schemas"]["PlaceList"];
+export type FoodOut = components["schemas"]["FoodOut"];
+export type TravelRouteOut = components["schemas"]["TravelRouteOut"];
+export type ArticleOut = components["schemas"]["ArticleOut"];
+export type WeatherOut = components["schemas"]["WeatherOut"];
+
 export type PlacesQuery = NonNullable<
   operations["list_places_api_v1_places_get"]["parameters"]["query"]
 >;
+export type ArticleSection = "culture" | "essentials" | "getting-around";
+export type TransportMode = "train" | "bus" | "tuk" | "car";
 
 const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -89,4 +96,30 @@ export function getRegions(): Promise<RegionOut[]> {
 
 export function getCategories(): Promise<CategoryOut[]> {
   return apiFetch<CategoryOut[]>("/api/v1/categories");
+}
+
+export function getFoods(): Promise<FoodOut[]> {
+  return apiFetch<FoodOut[]>("/api/v1/foods");
+}
+
+export function getArticles(section?: ArticleSection): Promise<ArticleOut[]> {
+  const qs = section ? `?section=${encodeURIComponent(section)}` : "";
+  return apiFetch<ArticleOut[]>(`/api/v1/articles${qs}`);
+}
+
+export function getRoutes(params?: {
+  mode?: TransportMode;
+  from_location?: string;
+  to_location?: string;
+}): Promise<TravelRouteOut[]> {
+  const search = new URLSearchParams();
+  if (params?.mode) search.set("mode", params.mode);
+  if (params?.from_location) search.set("from_location", params.from_location);
+  if (params?.to_location) search.set("to_location", params.to_location);
+  const qs = search.toString();
+  return apiFetch<TravelRouteOut[]>(`/api/v1/routes${qs ? `?${qs}` : ""}`);
+}
+
+export function getWeather(lat: number, lng: number): Promise<WeatherOut> {
+  return apiFetch<WeatherOut>(`/api/v1/weather?lat=${lat}&lng=${lng}`);
 }

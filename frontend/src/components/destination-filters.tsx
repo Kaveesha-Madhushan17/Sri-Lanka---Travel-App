@@ -4,7 +4,7 @@
 // filtered views can be bookmarked, shared by link, and rendered on the server.
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Search, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,12 @@ export function DestinationFilters({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [query, setQuery] = useState(initialQuery);
+
+  // Keep the controlled input in sync when the URL changes externally
+  // (e.g. clicking "Reset all filters", Navbar links, or browser Back/Forward).
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
 
   function updateParams(updates: Record<string, string | undefined>) {
     const next = new URLSearchParams(searchParams.toString());

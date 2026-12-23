@@ -92,3 +92,31 @@ def test_list_regions(client):
 def test_list_categories(client):
     categories = client.get("/api/v1/categories").json()
     assert {c["slug"] for c in categories} == {"beach", "culture-heritage"}
+
+
+def test_seed_script_data_is_searchable(client):
+    """Seed the real seed_data/*.json via seed.py's upsert path and verify FTS queries."""
+    import asyncio
+    from scripts.seed import seed_db
+    from tests.conftest import TestSession, _reset_schema_and_insert_data
+
+    async def _run_seed():
+        async with TestSession() as db:
+            await seed_db(db)
+
+    try:
+        asyncio.run(_run_seed())
+
+        surf = client.get("/api/v1/places", params={"q": "surf"}).json()
+        surf_slugs = {p["slug"] for p in surf["items"]}
+        assert "arugam-bay" in surf_slugs
+        assert "mirissa" in surf_slugs
+
+        whales = client.get("/api/v1/places", params={"q": "whales"}).json()
+        assert "mirissa" in {p["slug"] for p in whales["items"]}
+
+        unesco = client.get("/api/v1/places", params={"q": "unesco"}).json()
+        assert "sigiriya" in {p["slug"] for p in unesco["items"]}
+    finally:
+        # Restore the small baseline fixture dataset so other tests stay isolated.
+        asyncio.run(_reset_schema_and_insert_data())

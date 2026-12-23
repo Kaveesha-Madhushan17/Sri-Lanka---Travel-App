@@ -1,0 +1,122 @@
+[
+  {
+    "from_location": "Colombo",
+    "to_location": "Kandy",
+    "mode": "train",
+    "duration_minutes": 165,
+    "approx_cost_lkr": 1500,
+    "notes": "Intercity / ExpoRail / 1st–3rd class from Colombo Fort. Scenic climb into the hills; book reserved seats online 30 days ahead in peak season. Cost shown is approx 2nd-class reserved."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Kandy",
+    "mode": "bus",
+    "duration_minutes": 210,
+    "approx_cost_lkr": 650,
+    "notes": "Frequent A/C intercity buses from Bastian Mawatha (Pettah). Cheaper non-A/C buses also run every 15 minutes; traffic out of Colombo adds time."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Kandy",
+    "mode": "car",
+    "duration_minutes": 180,
+    "approx_cost_lkr": 18000,
+    "notes": "Private car or PickMe/Uber Intercity via Kandy Road (A1). Good for door-to-door luggage convenience and stopping at Pinnawala or spice gardens."
+  },
+  {
+    "from_location": "Kandy",
+    "to_location": "Ella",
+    "mode": "train",
+    "duration_minutes": 400,
+    "approx_cost_lkr": 2000,
+    "notes": "World-famous hill-country scenic train through tea estates and misty bridges (Nanu Oya → Haputale → Ella). Reserved seats sell out fast; unreserved 2nd/3rd class available on the day."
+  },
+  {
+    "from_location": "Kandy",
+    "to_location": "Ella",
+    "mode": "bus",
+    "duration_minutes": 300,
+    "approx_cost_lkr": 900,
+    "notes": "Usually requires a transfer at Nuwara Eliya or Bandarawela. Winding mountain roads — sit near the front if prone to motion sickness."
+  },
+  {
+    "from_location": "Kandy",
+    "to_location": "Ella",
+    "mode": "car",
+    "duration_minutes": 240,
+    "approx_cost_lkr": 24000,
+    "notes": "Private driver lets you stop at Ramboda Falls, a tea factory in Nuwara Eliya, and Gregory Lake along the way."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Galle",
+    "mode": "train",
+    "duration_minutes": 150,
+    "approx_cost_lkr": 800,
+    "notes": "Coastal railway line runs right beside the Indian Ocean (sit on the right-hand side going south for sea views). Departs Colombo Fort."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Galle",
+    "mode": "bus",
+    "duration_minutes": 120,
+    "approx_cost_lkr": 1100,
+    "notes": "Fast Southern Expressway (E01) A/C highway buses depart from Makumbura Multimodal Center (Kottawa) or Pettah. Much faster than the coastal road."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Galle",
+    "mode": "car",
+    "duration_minutes": 110,
+    "approx_cost_lkr": 16000,
+    "notes": "Smooth drive on the Southern Expressway (E01); expressway toll is small and usually paid separately or included by driver."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Anuradhapura",
+    "mode": "train",
+    "duration_minutes": 255,
+    "approx_cost_lkr": 1800,
+    "notes": "Northern Line express trains (e.g. Yal Devi / Rajarata Rajina) from Colombo Fort. Comfortable way to reach the Cultural Triangle."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Anuradhapura",
+    "mode": "bus",
+    "duration_minutes": 300,
+    "approx_cost_lkr": 1200,
+    "notes": "Frequent long-distance buses from Pettah (route 15 / 57). A/C luxury buses are worth the small extra fare on hot afternoons."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Anuradhapura",
+    "mode": "car",
+    "duration_minutes": 240,
+    "approx_cost_lkr": 25000,
+    "notes": "Private car via Kurunegala or Puttalam road; ideal if combining Wilpattu National Park or Sigiriya on the same trip."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Jaffna",
+    "mode": "train",
+    "duration_minutes": 420,
+    "approx_cost_lkr": 2800,
+    "notes": "Yal Devi day train or Night Mail sleeper from Colombo Fort. Book A/C 1st-class or 2nd-class reserved well in advance."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Jaffna",
+    "mode": "bus",
+    "duration_minutes": 480,
+    "approx_cost_lkr": 2600,
+    "notes": "Overnight luxury A/C sleeper/semi-sleeper buses run daily from Wellawatte and Pettah along the A9 highway."
+  },
+  {
+    "from_location": "Colombo",
+    "to_location": "Jaffna",
+    "mode": "car",
+    "duration_minutes": 420,
+    "approx_cost_lkr": 45000,
+    "notes": "Long drive north along the A9 highway; best split with an overnight stay in Anuradhapura or Sigiriya."
+  }
+]
