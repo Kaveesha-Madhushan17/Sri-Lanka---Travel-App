@@ -28,6 +28,7 @@ const FOOTER_COLUMNS = [
     links: [
       { href: "/plan", label: "4-Agent Trip Planner" },
       { href: "/chat", label: "AI Concierge (RAG)" },
+      { href: "/lens", label: "AI Photo Lens (Vision)" },
       { href: "/my-trips", label: "My Saved Trips" },
     ],
   },

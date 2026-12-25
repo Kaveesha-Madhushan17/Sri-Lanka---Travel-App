@@ -22,7 +22,17 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
-from app.models import Article, Category, Food, Image, Place, Region, TravelRoute, User
+from app.models import (
+    Accommodation,
+    Article,
+    Category,
+    Food,
+    Image,
+    Place,
+    Region,
+    TravelRoute,
+    User,
+)
 
 DEV_URL = make_url(settings.database_url)
 TEST_URL = DEV_URL.set(database=f"{DEV_URL.database}_test")
@@ -235,6 +245,32 @@ async def _reset_schema_and_insert_data() -> None:
                     password_hash=hash_password("AdminPass123!"),
                     display_name="Test Admin",
                     role="admin",
+                ),
+                Accommodation(
+                    slug="back-of-beyond-sigiriya",
+                    name="Back of Beyond Sigiriya",
+                    region_id=triangle.id,
+                    town="Sigiriya",
+                    stay_type="eco-lodge",
+                    budget_tier="medium",
+                    price_per_night_usd=78,
+                    description="Eco-lodge near Pidurangala Rock.",
+                    highlights=["Near Pidurangala"],
+                    latitude=7.968,
+                    longitude=80.761,
+                ),
+                Accommodation(
+                    slug="pedlar-inn-galle",
+                    name="Pedlar's Inn Galle",
+                    region_id=south.id,
+                    town="Galle",
+                    stay_type="hostel",
+                    budget_tier="low",
+                    price_per_night_usd=28,
+                    description="Budget stay inside Galle Fort.",
+                    highlights=["Inside Galle Fort"],
+                    latitude=6.027,
+                    longitude=80.217,
                 ),
             ]
         )

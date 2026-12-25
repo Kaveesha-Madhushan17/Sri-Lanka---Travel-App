@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import SessionLocal, engine
 from app.models import (
+    Accommodation,
     Article,
     Category,
     Food,
@@ -166,6 +167,16 @@ async def seed_db(db: AsyncSession) -> dict[str, int | list[str]]:
             to_verify.append(f"  route/{route_label}: {', '.join(verify_fields)}")
     n_routes = await upsert_routes(db, clean_routes)
 
+    # 5. Accommodations (Phase 6 real Sri Lanka stays across 6 regions x 3 budget tiers)
+    stays_raw = load("accommodations.json")
+    clean_stays = []
+    for raw in stays_raw:
+        data = dict(raw)
+        data.pop(VERIFY_KEY, None)
+        data["region_id"] = region_ids[data.pop("region")]
+        clean_stays.append(data)
+    await upsert(db, Accommodation, clean_stays)
+
     await db.commit()  # one transaction: all or nothing
     return {
         "regions": len(region_ids),
@@ -174,6 +185,7 @@ async def seed_db(db: AsyncSession) -> dict[str, int | list[str]]:
         "foods": len(foods_raw),
         "articles": len(clean_articles),
         "routes": n_routes,
+        "accommodations": len(clean_stays),
         "to_verify": to_verify,
     }
 
@@ -186,7 +198,8 @@ async def seed() -> None:
     print(
         f"Seeded {summary['regions']} regions, {summary['categories']} categories, "
         f"{summary['places']} places, {summary['foods']} foods, "
-        f"{summary['articles']} articles, {summary['routes']} routes."
+        f"{summary['articles']} articles, {summary['routes']} routes, "
+        f"{summary['accommodations']} accommodations."
     )
     to_verify = summary["to_verify"]
     if to_verify:

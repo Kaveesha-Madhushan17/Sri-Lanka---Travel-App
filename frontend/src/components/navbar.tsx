@@ -10,6 +10,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  Camera,
   ChevronDown,
   Heart,
   Landmark,
@@ -43,6 +44,7 @@ export const NAV_LINKS = [
   { href: "/food", label: "Food" },
   { href: "/plan", label: "Plan a Trip" },
   { href: "/chat", label: "Ask AI" },
+  { href: "/lens", label: "Photo Lens" },
 ];
 
 const GUIDE_LINKS = [
@@ -345,6 +347,20 @@ export function Navbar() {
                 )}
               </Link>
             </li>
+
+            <li>
+              <Link href="/lens" className={`${linkClass(isActive("/lens"))} gap-1.5`}>
+                <Camera className="h-3.5 w-3.5" />
+                <span>Lens</span>
+                {isActive("/lens") && (
+                  <span
+                    className={`absolute inset-x-3 -bottom-0.5 h-0.5 rounded-full ${
+                      isDarkBar ? "bg-amber-300" : "bg-primary"
+                    }`}
+                  />
+                )}
+              </Link>
+            </li>
           </ul>
 
           {/* Right actions */}
@@ -574,6 +590,10 @@ export function Navbar() {
                   </Link>
                   <Link href="/chat" className="block rounded-lg px-2 py-2 text-sm font-medium hover:bg-accent">
                     Ask AI Concierge
+                  </Link>
+                  <Link href="/lens" className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium hover:bg-accent">
+                    <Camera className="h-4 w-4 text-primary" />
+                    AI Photo Lens (Vision)
                   </Link>
                 </div>
               </div>

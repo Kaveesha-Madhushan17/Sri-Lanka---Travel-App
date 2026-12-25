@@ -445,3 +445,153 @@ export function saveItinerary(input: {
 export function deleteItinerary(id: number): Promise<{ status: string; id: number }> {
   return apiFetch(`/api/v1/itineraries/${id}`, { method: "DELETE" });
 }
+
+// --- Sprint C: Event-Driven Single-Day Re-Planner, Weather Guardian & Public Sharing ---
+
+export type DayWeatherAlert = {
+  day: number;
+  base_town: string;
+  region_name: string;
+  available: boolean;
+  temperature_c: number | null;
+  condition: string | null;
+  rain_risk: boolean;
+  alert_message: string;
+  recommended_action: string | null;
+};
+
+export type ItineraryWeatherCheckOut = {
+  itinerary_id: number;
+  checked_days: number;
+  rain_alert_count: number;
+  days: DayWeatherAlert[];
+};
+
+export type SharedItineraryOut = {
+  title: string;
+  days: number;
+  share_token: string;
+  created_at: string;
+  owner_name: string;
+  plan: TripPlanResponse;
+};
+
+export function replanTripDay(body: {
+  plan: TripPlanResponse;
+  day_number: number;
+  reason: string;
+}): Promise<TripPlanResponse> {
+  return apiFetch<TripPlanResponse>("/api/v1/plan/replan-day", jsonRequest("POST", body));
+}
+
+export function updateItinerary(
+  id: number,
+  body: { title?: string; plan: TripPlanResponse },
+): Promise<SavedItineraryOut> {
+  return apiFetch<SavedItineraryOut>(`/api/v1/itineraries/${id}`, jsonRequest("PUT", body));
+}
+
+export function getItineraryWeatherAlerts(id: number): Promise<ItineraryWeatherCheckOut> {
+  return apiFetch<ItineraryWeatherCheckOut>(`/api/v1/itineraries/${id}/weather-alerts`);
+}
+
+export async function getSharedItinerary(shareToken: string): Promise<SharedItineraryOut | null> {
+  try {
+    return await apiFetch<SharedItineraryOut>(
+      `/api/v1/itineraries/shared/${encodeURIComponent(shareToken)}`,
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+// --- Sprint B: AI Photo Lens (Gemini Multimodal Vision + DB Grounding) ---
+
+export type LensMode = "auto" | "landmark" | "food" | "signboard" | "wildlife";
+export type LensCategory =
+  | "landmark"
+  | "food"
+  | "signboard"
+  | "wildlife"
+  | "culture"
+  | "nature"
+  | "other";
+export type LensConfidence = "high" | "medium" | "low";
+
+export type MatchedPlaceInfo = {
+  slug: string;
+  name: string;
+  region_name: string;
+  entry_fee_foreign_usd: number | null;
+  entry_fee_local_lkr: number | null;
+  best_time_to_visit: string;
+  recommended_duration_hours: number | null;
+  cover_image_url: string | null;
+  url: string;
+};
+
+export type MatchedFoodInfo = {
+  slug: string;
+  name: string;
+  spice_level: number;
+  where_to_try: string;
+  cover_image_url: string | null;
+  url: string;
+};
+
+export type LensAnalysisOut = {
+  is_sri_lanka_related: boolean;
+  category: LensCategory;
+  title: string;
+  sinhala_name: string | null;
+  confidence: LensConfidence;
+  summary: string;
+  cultural_context: string;
+  practical_tips: string[];
+  translated_text: string | null;
+  matched_place: MatchedPlaceInfo | null;
+  matched_food: MatchedFoodInfo | null;
+  model: string;
+};
+
+export type LensStatusOut = {
+  ai_configured: boolean;
+  model: string;
+  max_file_mb: number;
+  supported_types: string[];
+};
+
+export function getLensStatus(): Promise<LensStatusOut> {
+  return apiFetch<LensStatusOut>("/api/v1/lens/status");
+}
+
+export async function analyzeLensPhoto(params: {
+  file: File;
+  mode?: LensMode;
+  question?: string;
+}): Promise<LensAnalysisOut> {
+  const form = new FormData();
+  form.append("file", params.file);
+  form.append("mode", params.mode ?? "auto");
+  if (params.question && params.question.trim()) {
+    form.append("question", params.question.trim());
+  }
+
+  const res = await fetch(`${PUBLIC_API_URL}/api/v1/lens/analyze`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  if (!res.ok) {
+    let message = `Photo analysis failed (${res.status})`;
+    try {
+      const err = (await res.json()) as { detail?: string };
+      if (err.detail) message = err.detail;
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new ApiError(res.status, message);
+  }
+  return (await res.json()) as LensAnalysisOut;
+}

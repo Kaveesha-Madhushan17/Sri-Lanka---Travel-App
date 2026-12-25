@@ -1,11 +1,10 @@
 """Swappable VectorStore abstraction supporting BOTH `pgvector` and `Pinecone`.
 
-Switch seamlessly via `.env`:
+Switch seamlessly via `.env` (or right in the /chat UI):
   VECTOR_STORE=pgvector   -> Built-in PostgreSQL pgvector (HNSW cosine index)
-  VECTOR_STORE=pinecone   -> Pinecone managed cloud vector DB (REST API)
-
-Both backends implement the exact same `upsert()` and `search()` interface,
-keeping the RAG pipeline completely independent of the underlying vector DB.
+  VECTOR_STORE=pinecone   -> Pinecone Serverless Cloud (supports BOTH classic Vector
+                             indexes AND Pinecone 2026 Document Schema indexes with
+                             integrated `llama-text-embed-v2` inference!)
 """
 
 from dataclasses import dataclass
@@ -20,6 +19,7 @@ from app.core.config import settings
 from app.models import KnowledgeChunk
 
 PINECONE_CONTROL_PLANE = "https://api.pinecone.io"
+PINECONE_API_VERSION = "2026-07"
 
 
 class VectorStoreError(Exception):
@@ -55,13 +55,18 @@ class RetrievedChunk:
 class VectorStore(Protocol):
     name: str
 
+    async def uses_integrated_embeddings(self) -> bool: ...
+
+    async def get_dimensions(self) -> int: ...
+
     async def upsert(self, chunks: list[ChunkRecord], db: AsyncSession | None = None) -> int: ...
 
     async def search(
         self,
-        query_embedding: list[float],
+        query_embedding: list[float] | None,
         top_k: int = 5,
         db: AsyncSession | None = None,
+        query_text: str | None = None,
     ) -> list[RetrievedChunk]: ...
 
 
@@ -69,6 +74,12 @@ class PgVectorStore:
     """PostgreSQL + pgvector implementation using cosine distance (`<=>`)."""
 
     name = "pgvector"
+
+    async def uses_integrated_embeddings(self) -> bool:
+        return False
+
+    async def get_dimensions(self) -> int:
+        return settings.embedding_dimensions
 
     async def upsert(self, chunks: list[ChunkRecord], db: AsyncSession | None = None) -> int:
         if db is None:
@@ -93,13 +104,13 @@ class PgVectorStore:
 
     async def search(
         self,
-        query_embedding: list[float],
+        query_embedding: list[float] | None,
         top_k: int = 5,
         db: AsyncSession | None = None,
+        query_text: str | None = None,
     ) -> list[RetrievedChunk]:
-        if db is None:
-            raise VectorStoreError("PgVectorStore requires an AsyncSession")
-        # pgvector cosine_distance is (1 - cosine_similarity), so similarity = 1 - distance.
+        if db is None or not query_embedding:
+            raise VectorStoreError("PgVectorStore requires an AsyncSession and query_embedding")
         distance = KnowledgeChunk.embedding.cosine_distance(query_embedding)
         stmt = (
             select(KnowledgeChunk, (1.0 - distance).label("score"))
@@ -122,12 +133,20 @@ class PgVectorStore:
 
 
 class PineconeVectorStore:
-    """Pinecone Serverless REST API implementation (async httpx, no blocking SDK)."""
+    """Pinecone Serverless REST API store.
+
+    Automatically detects whether the configured index uses:
+    - Pinecone 2026 Document Schema (integrated server-side embeddings via Documents API), or
+    - Classic dense Vector Index (`/vectors/upsert` and `/query`).
+    """
 
     name = "pinecone"
 
     def __init__(self) -> None:
         self._resolved_host: str | None = None
+        self._resolved_dimension: int | None = None
+        self._embed_field: str | None = None  # set when index has a document schema
+        self._inspected: bool = False
 
     def _headers(self) -> dict[str, str]:
         if not settings.pinecone_api_key:
@@ -137,37 +156,98 @@ class PineconeVectorStore:
         return {
             "Api-Key": settings.pinecone_api_key,
             "Content-Type": "application/json",
-            "X-Pinecone-API-Version": "2024-07",
+            "X-Pinecone-API-Version": PINECONE_API_VERSION,
         }
 
-    async def _get_index_host(self) -> str:
-        if settings.pinecone_index_host:
-            host = settings.pinecone_index_host.strip().rstrip("/")
-            return host if host.startswith("https://") else f"https://{host}"
-        if self._resolved_host:
-            return self._resolved_host
-
-        # Auto-resolve the index host URL from Pinecone's control plane using PINECONE_INDEX_NAME.
+    async def _inspect_index(self) -> None:
+        if self._inspected:
+            return
+        self._inspected = True
+        if not settings.pinecone_index_name:
+            return
         url = f"{PINECONE_CONTROL_PLANE}/indexes/{settings.pinecone_index_name}"
         try:
             async with httpx.AsyncClient(timeout=15.0) as client:
                 res = await client.get(url, headers=self._headers())
                 if res.status_code != 200:
-                    raise VectorStoreError(
-                        f"Could not resolve Pinecone index '{settings.pinecone_index_name}' "
-                        f"({res.status_code}): {res.text}"
-                    )
-                host = res.json()["host"]
-        except VectorStoreError:
-            raise
-        except (httpx.HTTPError, KeyError, ValueError) as exc:
-            raise VectorStoreError(f"Pinecone control-plane request failed: {exc}") from exc
+                    return
+                info = res.json()
+        except (httpx.HTTPError, ValueError):
+            return
 
-        self._resolved_host = host if host.startswith("https://") else f"https://{host}"
+        if info.get("host"):
+            host = str(info["host"]).rstrip("/")
+            self._resolved_host = host if host.startswith("https://") else f"https://{host}"
+        if info.get("dimension"):
+            self._resolved_dimension = int(info["dimension"])
+
+        # Detect 2026 Document Schema with integrated embedding field (e.g. "chunk_text").
+        schema_fields = (info.get("schema") or {}).get("fields") or {}
+        for field_name, field_cfg in schema_fields.items():
+            if isinstance(field_cfg, dict) and field_cfg.get("embed"):
+                self._embed_field = field_name
+                embed_dim = field_cfg["embed"].get("dimension")
+                if embed_dim:
+                    self._resolved_dimension = int(embed_dim)
+                break
+
+    async def uses_integrated_embeddings(self) -> bool:
+        await self._inspect_index()
+        return self._embed_field is not None
+
+    async def get_dimensions(self) -> int:
+        await self._inspect_index()
+        return self._resolved_dimension or settings.embedding_dimensions
+
+    async def _get_index_host(self) -> str:
+        if settings.pinecone_index_host:
+            host = settings.pinecone_index_host.strip().rstrip("/")
+            return host if host.startswith("https://") else f"https://{host}"
+        await self._inspect_index()
+        if not self._resolved_host:
+            raise VectorStoreError(
+                f"Could not resolve host for Pinecone index '{settings.pinecone_index_name}'."
+            )
         return self._resolved_host
 
     async def upsert(self, chunks: list[ChunkRecord], db: AsyncSession | None = None) -> int:
+        await self._inspect_index()
         host = await self._get_index_host()
+
+        # --- Path 1: Pinecone 2026 Document Schema API ---
+        if self._embed_field:
+            ns = settings.pinecone_namespace
+            url = f"{host}/namespaces/{ns}/documents/upsert"
+            batch_size = 40
+            try:
+                async with httpx.AsyncClient(timeout=45.0) as client:
+                    for start in range(0, len(chunks), batch_size):
+                        batch = chunks[start : start + batch_size]
+                        payload = {
+                            "documents": [
+                                {
+                                    "_id": c.chunk_key,
+                                    self._embed_field: c.content,
+                                    "title": c.title,
+                                    "url": c.url,
+                                    "source_type": c.source_type,
+                                    "source_id": c.source_id,
+                                }
+                                for c in batch
+                            ]
+                        }
+                        res = await client.post(url, headers=self._headers(), json=payload)
+                        if res.status_code not in (200, 202):
+                            raise VectorStoreError(
+                                f"Pinecone documents upsert failed ({res.status_code}): {res.text}"
+                            )
+            except VectorStoreError:
+                raise
+            except httpx.HTTPError as exc:
+                raise VectorStoreError(f"Pinecone documents upsert network error: {exc}") from exc
+            return len(chunks)
+
+        # --- Path 2: Classic Vector Index API ---
         url = f"{host}/vectors/upsert"
         batch_size = 50
         try:
@@ -204,11 +284,61 @@ class PineconeVectorStore:
 
     async def search(
         self,
-        query_embedding: list[float],
+        query_embedding: list[float] | None,
         top_k: int = 5,
         db: AsyncSession | None = None,
+        query_text: str | None = None,
     ) -> list[RetrievedChunk]:
+        await self._inspect_index()
         host = await self._get_index_host()
+
+        # --- Path 1: Pinecone 2026 Document Schema Search ---
+        if self._embed_field:
+            if not query_text:
+                raise VectorStoreError("Document-schema Pinecone search requires query_text")
+            ns = settings.pinecone_namespace
+            url = f"{host}/namespaces/{ns}/documents/search"
+            payload = {
+                "score_by": [
+                    {
+                        "type": "embed",
+                        "field": self._embed_field,
+                        "query": query_text,
+                    }
+                ],
+                "top_k": top_k,
+                "include_fields": [self._embed_field, "title", "url", "source_type", "source_id"],
+            }
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    res = await client.post(url, headers=self._headers(), json=payload)
+                    if res.status_code != 200:
+                        raise VectorStoreError(
+                            f"Pinecone documents search failed ({res.status_code}): {res.text}"
+                        )
+                    matches = res.json().get("matches", [])
+            except VectorStoreError:
+                raise
+            except (httpx.HTTPError, ValueError) as exc:
+                raise VectorStoreError(f"Pinecone documents search error: {exc}") from exc
+
+            results: list[RetrievedChunk] = []
+            for match in matches:
+                fields = match.get("fields") or match
+                results.append(
+                    RetrievedChunk(
+                        chunk_key=str(match.get("_id", "")),
+                        source_type=str(fields.get("source_type", "place")),
+                        source_id=int(fields.get("source_id", 0)),
+                        title=str(fields.get("title", "")),
+                        url=str(fields.get("url", "/destinations")),
+                        content=str(fields.get(self._embed_field, "")),
+                        score=float(match.get("_score", 0.0)),
+                    )
+                )
+            return results
+
+        # --- Path 2: Classic Vector Index Search ---
         url = f"{host}/query"
         payload = {
             "namespace": settings.pinecone_namespace,
@@ -229,7 +359,7 @@ class PineconeVectorStore:
         except (httpx.HTTPError, ValueError) as exc:
             raise VectorStoreError(f"Pinecone query network error: {exc}") from exc
 
-        results: list[RetrievedChunk] = []
+        results = []
         for match in matches:
             meta = match.get("metadata") or {}
             results.append(

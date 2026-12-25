@@ -96,6 +96,9 @@ def test_pinecone_vector_store_upsert_and_query(monkeypatch):
         async def __aexit__(self, *args):
             return False
 
+        async def get(self, url, headers=None):
+            return httpx.Response(200, json={"dimension": 768, "host": "tour-sri-test.svc.pinecone.io"})
+
         async def post(self, url, headers=None, json=None):
             captured_urls.append(url)
             if url.endswith("/vectors/upsert"):

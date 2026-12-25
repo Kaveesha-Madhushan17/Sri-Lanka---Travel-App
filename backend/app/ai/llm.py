@@ -5,6 +5,8 @@ Supports:
 2. `web_grounded_chat()` — Gemini built-in Google Search Grounding fallback with citations.
 """
 
+import asyncio
+import base64
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 import json
@@ -182,3 +184,144 @@ async def web_grounded_chat(
     async for token in stream_chat(system_prompt, fallback_prompt):
         chunks.append(token)
     return "".join(chunks).strip(), sources
+
+
+async def generate_json(system_prompt: str, user_prompt: str) -> dict:
+    """Call Gemini in JSON mode (`responseMimeType: application/json`) for structured agent outputs."""
+    _ensure_api_key()
+    url = f"{GEMINI_API_BASE}/models/{settings.gemini_model}:generateContent"
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.25,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    data = None
+    last_error = ""
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            # Retry transient Gemini 503/429 demand spikes with short backoff.
+            for attempt in range(3):
+                res = await client.post(
+                    url,
+                    params={"key": settings.gemini_api_key},
+                    json=payload,
+                )
+                if res.status_code == 200:
+                    data = res.json()
+                    break
+                detail = res.json().get("error", {}).get("message", res.text)
+                last_error = f"Gemini JSON error ({res.status_code}): {detail}"
+                if res.status_code in (429, 500, 502, 503) and attempt < 2:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                    continue
+                raise LLMError(last_error)
+    except LLMError:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise LLMError(f"LLM JSON request failed: {exc}") from exc
+
+    if data is None:
+        raise LLMError(last_error or "Gemini JSON request failed after retries.")
+
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise LLMError("LLM returned no candidates for structured JSON request.")
+    raw_text = "".join(
+        part.get("text", "") for part in candidates[0].get("content", {}).get("parts", [])
+    ).strip()
+    # Strip markdown code fences if a model wraps JSON inside ```json ... ```
+    if raw_text.startswith("```"):
+        raw_text = raw_text.strip("`")
+        if raw_text.lower().startswith("json"):
+            raw_text = raw_text[4:].strip()
+    try:
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            raise LLMError("LLM JSON response was not a JSON object.")
+        return parsed
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"LLM returned invalid JSON: {exc}") from exc
+
+
+async def generate_vision_json(
+    system_prompt: str,
+    user_prompt: str,
+    image_bytes: bytes,
+    mime_type: str,
+) -> dict:
+    """Call Gemini Multimodal Vision (`inlineData` + text prompt) in strict JSON mode.
+
+    Encodes raw image bytes to base64 and sends them inline to Gemini `:generateContent`
+    with `responseMimeType: application/json`, retrying transient 429/503 spikes.
+    """
+    _ensure_api_key()
+    url = f"{GEMINI_API_BASE}/models/{settings.gemini_model}:generateContent"
+    encoded_image = base64.b64encode(image_bytes).decode("ascii")
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {"text": user_prompt},
+                    {"inlineData": {"mimeType": mime_type, "data": encoded_image}},
+                ],
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+        },
+    }
+
+    data = None
+    last_error = ""
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            for attempt in range(3):
+                res = await client.post(
+                    url,
+                    params={"key": settings.gemini_api_key},
+                    json=payload,
+                )
+                if res.status_code == 200:
+                    data = res.json()
+                    break
+                try:
+                    detail = res.json().get("error", {}).get("message", res.text)
+                except Exception:
+                    detail = res.text
+                last_error = f"Gemini Vision error ({res.status_code}): {detail}"
+                if res.status_code in (429, 500, 502, 503) and attempt < 2:
+                    await asyncio.sleep(1.5 * (attempt + 1))
+                    continue
+                raise LLMError(last_error)
+    except LLMError:
+        raise
+    except (httpx.HTTPError, ValueError) as exc:
+        raise LLMError(f"Vision LLM request failed: {exc}") from exc
+
+    if data is None:
+        raise LLMError(last_error or "Gemini Vision request failed after retries.")
+
+    candidates = data.get("candidates") or []
+    if not candidates:
+        raise LLMError("Vision LLM returned no candidates.")
+    raw_text = "".join(
+        part.get("text", "") for part in candidates[0].get("content", {}).get("parts", [])
+    ).strip()
+    if raw_text.startswith("```"):
+        raw_text = raw_text.strip("`")
+        if raw_text.lower().startswith("json"):
+            raw_text = raw_text[4:].strip()
+    try:
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            raise LLMError("Vision LLM JSON response was not a JSON object.")
+        return parsed
+    except json.JSONDecodeError as exc:
+        raise LLMError(f"Vision LLM returned invalid JSON: {exc}") from exc

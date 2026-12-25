@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  Camera,
   Compass,
   Heart,
   Landmark,
@@ -39,6 +40,7 @@ const QUICK_PAGES: PalettePage[] = [
   { href: "/food", label: "Food Guide", description: "Rice & curry, kottu, hoppers & more", icon: UtensilsCrossed },
   { href: "/plan", label: "Plan a Trip (AI)", description: "4-agent LangGraph trip planner", icon: Sparkles },
   { href: "/chat", label: "Ask AI Concierge", description: "RAG chat grounded in verified guides", icon: MessageSquareText },
+  { href: "/lens", label: "AI Photo Lens", description: "Identify landmarks, foods & Sinhala signs from photos", icon: Camera },
   { href: "/my-trips", label: "My Trips", description: "Saved places & AI itineraries", icon: Heart },
 ];
 

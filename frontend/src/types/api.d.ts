@@ -630,6 +630,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lens/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lens Status
+         * @description Report whether Gemini Vision is configured and what upload limits apply.
+         */
+        get: operations["lens_status_api_v1_lens_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lens/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Lens Photo
+         * @description Identify a Sri Lankan landmark, dish, wildlife species, or Sinhala/Tamil signboard.
+         */
+        post: operations["analyze_lens_photo_api_v1_lens_analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -780,6 +820,23 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /** Body_analyze_lens_photo_api_v1_lens_analyze_post */
+        Body_analyze_lens_photo_api_v1_lens_analyze_post: {
+            /**
+             * File
+             * Format: binary
+             * @description JPEG, PNG, or WebP photo (max 8 MB)
+             */
+            file: string;
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode: "auto" | "landmark" | "food" | "signboard" | "wildlife";
+            /** Question */
+            question?: string | null;
         };
         /** BudgetBreakdown */
         BudgetBreakdown: {
@@ -1007,6 +1064,48 @@ export interface components {
              */
             rainy_day_backup: string;
         };
+        /** LensAnalysisOut */
+        LensAnalysisOut: {
+            /** Is Sri Lanka Related */
+            is_sri_lanka_related: boolean;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "landmark" | "food" | "signboard" | "wildlife" | "culture" | "nature" | "other";
+            /** Title */
+            title: string;
+            /** Sinhala Name */
+            sinhala_name?: string | null;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "high" | "medium" | "low";
+            /** Summary */
+            summary: string;
+            /** Cultural Context */
+            cultural_context: string;
+            /** Practical Tips */
+            practical_tips?: string[];
+            /** Translated Text */
+            translated_text?: string | null;
+            matched_place?: components["schemas"]["MatchedPlaceInfo"] | null;
+            matched_food?: components["schemas"]["MatchedFoodInfo"] | null;
+            /** Model */
+            model: string;
+        };
+        /** LensStatusOut */
+        LensStatusOut: {
+            /** Ai Configured */
+            ai_configured: boolean;
+            /** Model */
+            model: string;
+            /** Max File Mb */
+            max_file_mb: number;
+            /** Supported Types */
+            supported_types: string[];
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -1016,6 +1115,42 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** MatchedFoodInfo */
+        MatchedFoodInfo: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Spice Level */
+            spice_level: number;
+            /** Where To Try */
+            where_to_try: string;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
+            /** Url */
+            url: string;
+        };
+        /** MatchedPlaceInfo */
+        MatchedPlaceInfo: {
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Region Name */
+            region_name: string;
+            /** Entry Fee Foreign Usd */
+            entry_fee_foreign_usd?: number | null;
+            /** Entry Fee Local Lkr */
+            entry_fee_local_lkr?: number | null;
+            /** Best Time To Visit */
+            best_time_to_visit: string;
+            /** Recommended Duration Hours */
+            recommended_duration_hours?: number | null;
+            /** Cover Image Url */
+            cover_image_url?: string | null;
+            /** Url */
+            url: string;
         };
         /** PlaceCreateIn */
         PlaceCreateIn: {
@@ -2793,6 +2928,59 @@ export interface operations {
                     "application/json": {
                         [key: string]: number | string;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lens_status_api_v1_lens_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LensStatusOut"];
+                };
+            };
+        };
+    };
+    analyze_lens_photo_api_v1_lens_analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_analyze_lens_photo_api_v1_lens_analyze_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LensAnalysisOut"];
                 };
             };
             /** @description Validation Error */

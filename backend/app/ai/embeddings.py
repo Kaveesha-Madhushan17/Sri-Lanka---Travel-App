@@ -19,8 +19,9 @@ class EmbeddingError(Exception):
 async def embed_text(
     text: str,
     task_type: Literal["RETRIEVAL_QUERY", "RETRIEVAL_DOCUMENT"] = "RETRIEVAL_QUERY",
+    dimensions: int | None = None,
 ) -> list[float]:
-    """Generate a single 768-dimensional embedding vector for a query or chunk."""
+    """Generate a single embedding vector for a query or chunk."""
     if not settings.gemini_api_key:
         raise EmbeddingError(
             "GEMINI_API_KEY is not configured. Add it to .env to enable AI search and chat."
@@ -32,7 +33,7 @@ async def embed_text(
         "model": f"models/{model}",
         "content": {"parts": [{"text": text}]},
         "taskType": task_type,
-        "outputDimensionality": settings.embedding_dimensions,
+        "outputDimensionality": dimensions or settings.embedding_dimensions,
     }
 
     try:
@@ -53,7 +54,11 @@ async def embed_text(
         raise EmbeddingError(f"Embedding request failed: {exc}") from exc
 
 
-async def embed_documents(texts: list[str], batch_size: int = 20) -> list[list[float]]:
+async def embed_documents(
+    texts: list[str],
+    batch_size: int = 20,
+    dimensions: int | None = None,
+) -> list[list[float]]:
     """Batch-embed many document chunks efficiently for scripts/embed.py."""
     if not texts:
         return []
@@ -62,6 +67,7 @@ async def embed_documents(texts: list[str], batch_size: int = 20) -> list[list[f
 
     model = settings.gemini_embedding_model
     url = f"{GEMINI_API_BASE}/models/{model}:batchEmbedContents"
+    target_dims = dimensions or settings.embedding_dimensions
     all_vectors: list[list[float]] = []
 
     try:
@@ -74,7 +80,7 @@ async def embed_documents(texts: list[str], batch_size: int = 20) -> list[list[f
                             "model": f"models/{model}",
                             "content": {"parts": [{"text": t}]},
                             "taskType": "RETRIEVAL_DOCUMENT",
-                            "outputDimensionality": settings.embedding_dimensions,
+                            "outputDimensionality": target_dims,
                         }
                         for t in batch
                     ]

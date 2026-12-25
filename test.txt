@@ -1,0 +1,5 @@
+Sprint A (UI/UX Glow-Up): Cinematic Home Page + Clean Dropdown Navbar + Ctrl+K Global Search + Fonts & Card Polish. (මුළු ඇප් එකේම පළමු පෙනුම එක රැයින් 10× ලස්සන වෙනවා!)
+Sprint B (Multimodal AI Photo Lens): Photo upload -> Gemini Vision Landmark/Food/Signboard Scanner.
+Sprint C (Trip Planner Pro): Public Shareable Trip Link (/trips/[token]) + Single-Day AI Re-planner + Printable PDF + Kandy/Nuwara Eliya Stays expansion.
+Sprint D (Sri Lanka Smart Toolkit): Live Currency Switcher (USD/EUR/GBP/LKR) + Tuk-Tuk Fare Calculator + Poya/Festival Calendar + Audio Phrasebook.
+Sprint E (Community): User Reviews, Star Ratings & Tips on Destination pages.

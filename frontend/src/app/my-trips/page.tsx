@@ -1,29 +1,56 @@
 "use client";
-// /my-trips — Shows the logged-in user's Saved Places AND Saved LangGraph AI Itineraries.
+// /my-trips — Saved Places & Saved LangGraph AI Itineraries with Sprint C Proactive Weather Guardian,
+// 1-click Event-Driven AI Re-Plan & Save, Public Share Links, and Vintage Trip Postcards.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Calendar, Compass, Heart, Sparkles, Trash2 } from "lucide-react";
+import {
+  Calendar,
+  CloudRain,
+  Compass,
+  ExternalLink,
+  Heart,
+  Image as ImageIcon,
+  Loader2,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Sun,
+  Trash2,
+  Umbrella,
+} from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
 import { PageHero } from "@/components/page-hero";
 import { PlaceCard } from "@/components/place-card";
 import { useToast } from "@/components/toast-provider";
+import { TripPostcardModal } from "@/components/trip-postcard-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  ApiError,
   deleteItinerary,
+  getItineraryWeatherAlerts,
   getMyItineraries,
+  replanTripDay,
+  updateItinerary,
+  type ItineraryWeatherCheckOut,
   type SavedItineraryOut,
   type TripPlanResponse,
 } from "@/lib/api/client";
 
 export default function MyTripsPage() {
   const { user, loading, favourites, toggleFavourite } = useAuth();
-  const { info, error } = useToast();
+  const { success, info, error } = useToast();
   const [itineraries, setItineraries] = useState<SavedItineraryOut[]>([]);
   const [loadingItins, setLoadingItins] = useState(false);
+
+  // Sprint C Proactive Weather Guardian & Postcard state
+  const [weatherById, setWeatherById] = useState<Record<number, ItineraryWeatherCheckOut>>({});
+  const [checkingWeatherId, setCheckingWeatherId] = useState<number | null>(null);
+  const [replanningKey, setReplanningKey] = useState<string | null>(null);
+  const [postcardPlan, setPostcardPlan] = useState<TripPlanResponse | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -36,6 +63,63 @@ export default function MyTripsPage() {
       .catch(() => setItineraries([]))
       .finally(() => setLoadingItins(false));
   }, [user]);
+
+  async function handleCopyShareLink(shareToken: string) {
+    const url = `${window.location.origin}/trips/${shareToken}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      success("Public Share Link copied!", "Anyone with this link can view your itinerary.");
+    } catch {
+      info("Public Share Link", url);
+    }
+  }
+
+  async function handleCheckLiveWeather(itinId: number) {
+    setCheckingWeatherId(itinId);
+    try {
+      const report = await getItineraryWeatherAlerts(itinId);
+      setWeatherById((prev) => ({ ...prev, [itinId]: report }));
+      if (report.rain_alert_count > 0) {
+        info(
+          `Rain detected on ${report.rain_alert_count} day(s)!`,
+          "Click 'AI Re-Plan & Save' on any rainy day to switch to sheltered backups.",
+        );
+      } else {
+        success("Clear skies ahead!", `Checked live weather across ${report.checked_days} day(s).`);
+      }
+    } catch (err) {
+      error("Weather check failed", err instanceof ApiError ? err.message : "Please try again.");
+    } finally {
+      setCheckingWeatherId(null);
+    }
+  }
+
+  async function handleProactiveReplan(
+    itin: SavedItineraryOut,
+    dayNumber: number,
+    reason: string,
+  ) {
+    const key = `${itin.id}-${dayNumber}`;
+    setReplanningKey(key);
+    try {
+      const currentPlan = itin.data as unknown as TripPlanResponse;
+      const replanned = await replanTripDay({
+        plan: currentPlan,
+        day_number: dayNumber,
+        reason,
+      });
+      const persisted = await updateItinerary(itin.id, { plan: replanned });
+      setItineraries((prev) => prev.map((item) => (item.id === itin.id ? persisted : item)));
+      success(
+        `Day ${dayNumber} re-planned & saved!`,
+        `Updated budget: $${Math.round(replanned.budget_breakdown.total_usd).toLocaleString()} USD.`,
+      );
+    } catch (err) {
+      error("AI Re-Plan failed", err instanceof ApiError ? err.message : "Please try again.");
+    } finally {
+      setReplanningKey(null);
+    }
+  }
 
   if (loading) {
     return (
@@ -75,11 +159,12 @@ export default function MyTripsPage() {
         eyebrow="Personal Collection"
         sinhalaTag="මගේ චාරිකා"
         title="My Trips & Saved Places"
-        subtitle={`Signed in as ${user.display_name} (${user.email}). Your bookmarked places and multi-agent AI itineraries live here.`}
+        subtitle={`Signed in as ${user.display_name} (${user.email}). Share itineraries publicly, download Sri Lanka postcards, or run live Proactive Weather Checks.`}
         backgroundImage="/scenes/yala.jpg"
         stats={[
           `${itineraries.length} Saved Itineraries`,
           `${favourites.length} Saved Destinations`,
+          "Proactive Weather Guardian",
         ]}
         actions={
           <Button asChild variant="gold" className="rounded-full">
@@ -126,12 +211,15 @@ export default function MyTripsPage() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid gap-5 lg:grid-cols-2">
               {itineraries.map((itin) => {
                 const plan = itin.data as unknown as TripPlanResponse;
+                const weatherReport = weatherById[itin.id];
+                const isCheckingWeather = checkingWeatherId === itin.id;
+
                 return (
                   <Card key={itin.id} className="transition-shadow hover:shadow-md">
-                    <CardHeader className="pb-2">
+                    <CardHeader className="pb-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <CardTitle className="text-xl text-primary">{itin.title}</CardTitle>
@@ -147,12 +235,16 @@ export default function MyTripsPage() {
                                 ~${Math.round(plan.budget_breakdown.total_usd)} USD
                               </Badge>
                             )}
+                            {plan?.revisions > 0 && (
+                              <Badge variant="outline">Re-planned ×{plan.revisions}</Badge>
+                            )}
                           </div>
                         </div>
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label="Delete itinerary"
                           className="text-muted-foreground hover:text-red-600"
                           onClick={async () => {
                             try {
@@ -167,13 +259,138 @@ export default function MyTripsPage() {
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
+
+                      {/* Sprint C Action Toolbar */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isCheckingWeather}
+                          onClick={() => handleCheckLiveWeather(itin.id)}
+                          className="h-7 px-2.5 text-xs"
+                        >
+                          {isCheckingWeather ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <CloudRain className="h-3.5 w-3.5 text-primary" />
+                          )}
+                          Check Live Weather
+                        </Button>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleCopyShareLink(itin.share_token)}
+                          className="h-7 px-2.5 text-xs"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-primary" />
+                          Copy Share Link
+                        </Button>
+
+                        <Button asChild size="sm" variant="outline" className="h-7 px-2.5 text-xs">
+                          <Link href={`/trips/${itin.share_token}`} target="_blank">
+                            View Shared
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        </Button>
+
+                        {plan?.itinerary && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPostcardPlan(plan)}
+                            className="h-7 px-2.5 text-xs"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5 text-primary" />
+                            Postcard
+                          </Button>
+                        )}
+                      </div>
                     </CardHeader>
+
                     <CardContent className="space-y-3 text-sm">
                       {plan?.summary && (
                         <p className="text-xs leading-relaxed text-muted-foreground">
                           {plan.summary}
                         </p>
                       )}
+
+                      {/* Proactive Weather Guardian Live Report */}
+                      {weatherReport && (
+                        <div className="space-y-2 rounded-xl border bg-muted/35 p-3 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-foreground">
+                              Live Weather Guardian ({weatherReport.checked_days} stops)
+                            </span>
+                            {weatherReport.rain_alert_count > 0 ? (
+                              <Badge variant="gold">
+                                {weatherReport.rain_alert_count} Rain Alert(s)
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">
+                                <Sun className="h-3 w-3" /> Clear
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {weatherReport.days.map((wd) => {
+                              const rKey = `${itin.id}-${wd.day}`;
+                              const isReplanning = replanningKey === rKey;
+                              return (
+                                <div
+                                  key={wd.day}
+                                  className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-2 ${
+                                    wd.rain_risk
+                                      ? "border-amber-500/40 bg-amber-500/10"
+                                      : "bg-card/80"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    {wd.rain_risk ? (
+                                      <Umbrella className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                    ) : (
+                                      <Sun className="h-3.5 w-3.5 shrink-0 text-primary" />
+                                    )}
+                                    <span>
+                                      <strong>Day {wd.day}:</strong> {wd.alert_message}
+                                    </span>
+                                  </div>
+                                  {wd.rain_risk && wd.recommended_action && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="gold"
+                                      disabled={replanningKey !== null}
+                                      onClick={() =>
+                                        handleProactiveReplan(
+                                          itin,
+                                          wd.day,
+                                          wd.recommended_action!,
+                                        )
+                                      }
+                                      className="h-7 px-2.5 text-[11px]"
+                                    >
+                                      {isReplanning ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <RefreshCw className="h-3 w-3" />
+                                      )}
+                                      {isReplanning
+                                        ? "Re-planning…"
+                                        : `AI Re-Plan Day ${wd.day} & Save`}
+                                    </Button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       {plan?.itinerary && (
                         <ol className="space-y-1.5 border-t pt-3 text-xs">
                           {plan.itinerary.map((d) => (
@@ -262,6 +479,15 @@ export default function MyTripsPage() {
           )}
         </section>
       </div>
+
+      {/* Postcard Modal for any saved trip */}
+      {postcardPlan && (
+        <TripPostcardModal
+          open={true}
+          onClose={() => setPostcardPlan(null)}
+          plan={postcardPlan}
+        />
+      )}
     </div>
   );
 }

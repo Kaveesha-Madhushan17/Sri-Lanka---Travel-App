@@ -21,8 +21,13 @@ import {
   CloudRain,
   Compass,
   ExternalLink,
+  Image as ImageIcon,
   Layers,
+  Loader2,
   MapPin,
+  Printer,
+  RefreshCw,
+  Share2,
   SlidersHorizontal,
   Sparkles,
   TrainFront,
@@ -34,12 +39,14 @@ import {
 import { useAuth } from "@/components/auth-provider";
 import { PageHero } from "@/components/page-hero";
 import { useToast } from "@/components/toast-provider";
+import { TripPostcardModal } from "@/components/trip-postcard-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   ApiError,
   generateTripPlan,
+  replanTripDay,
   saveItinerary,
   type BudgetTier,
   type ItineraryDay,
@@ -84,14 +91,34 @@ const WORKSPACE_TABS: { id: WorkspaceTab; label: string }[] = [
   { id: "trace", label: "AI Agent Trace" },
 ];
 
+const REPLAN_PRESETS = [
+  "Heavy rain expected — switch to indoor temples, museums & tea factories",
+  "More relaxed, slower pace with less driving",
+  "Lower budget options with free viewpoints & street food",
+  "Add more local Sri Lankan food & cultural immersion",
+];
+
 function DayScheduleCard({
   day,
   onOpenOnMap,
+  onReplanDay,
+  replanningDay,
 }: {
   day: ItineraryDay;
   onOpenOnMap?: (dayNumber: number) => void;
+  onReplanDay?: (dayNumber: number, reason: string) => Promise<void>;
+  replanningDay?: number | null;
 }) {
   const accentColor = DAY_COLORS[(day.day - 1) % DAY_COLORS.length];
+  const [replanOpen, setReplanOpen] = useState(false);
+  const [customReason, setCustomReason] = useState(REPLAN_PRESETS[0]);
+  const isBusy = replanningDay === day.day;
+
+  async function submitReplan(reason: string) {
+    if (!onReplanDay || !reason.trim()) return;
+    await onReplanDay(day.day, reason.trim());
+    setReplanOpen(false);
+  }
 
   return (
     <Card className="overflow-hidden border-border/80 shadow-sm">
@@ -111,12 +138,25 @@ function DayScheduleCard({
             <CardTitle className="text-lg leading-snug">{day.title}</CardTitle>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="no-print flex flex-wrap items-center gap-2">
             {day.travel_note && (
               <span className="inline-flex items-start gap-1.5 rounded-md border bg-card px-2.5 py-1 text-xs text-muted-foreground">
                 <TrainFront className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                 <span>{day.travel_note}</span>
               </span>
+            )}
+            {onReplanDay && (
+              <Button
+                type="button"
+                size="sm"
+                variant={replanOpen ? "default" : "outline"}
+                disabled={replanningDay != null}
+                className="h-7 gap-1 px-2.5 text-xs"
+                onClick={() => setReplanOpen((v) => !v)}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isBusy ? "animate-spin" : ""}`} />
+                {isBusy ? "Re-planning…" : "Re-plan Day"}
+              </Button>
             )}
             {onOpenOnMap && (
               <Button
@@ -132,6 +172,60 @@ function DayScheduleCard({
             )}
           </div>
         </div>
+
+        {/* Inline Event-Driven AI Re-Planner Drawer */}
+        {replanOpen && onReplanDay && (
+          <div className="no-print mt-3 space-y-3 rounded-xl border border-amber-500/35 bg-card p-3.5 text-xs">
+            <p className="font-semibold text-primary">
+              Event-Driven AI Re-Planner — adapt Day {day.day} &amp; recalculate budget
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {REPLAN_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  disabled={replanningDay != null}
+                  onClick={() => setCustomReason(preset)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                    customReason === preset
+                      ? "border-primary bg-accent font-semibold text-primary"
+                      : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                type="text"
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                placeholder="Describe how you want Day updated…"
+                className="min-h-9 min-w-[220px] flex-1 rounded-lg border border-input bg-background px-3 py-1.5 text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="gold"
+                disabled={replanningDay != null || !customReason.trim()}
+                onClick={() => submitReplan(customReason)}
+              >
+                {isBusy ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Re-planning…
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Apply AI Re-Plan
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-4 p-5">
@@ -238,6 +332,9 @@ export default function PlanTripPage() {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedShareToken, setSavedShareToken] = useState<string | null>(null);
+  const [replanningDay, setReplanningDay] = useState<number | null>(null);
+  const [postcardOpen, setPostcardOpen] = useState(false);
   const [plan, setPlan] = useState<TripPlanResponse | null>(null);
   const [lastRequest, setLastRequest] = useState<TripPlanRequest | null>(null);
 
@@ -261,6 +358,7 @@ export default function PlanTripPage() {
   async function runPlanner(req: TripPlanRequest) {
     setLoading(true);
     setSaved(false);
+    setSavedShareToken(null);
     setLastRequest(req);
     setFormExpanded(false);
     try {
@@ -302,17 +400,50 @@ export default function PlanTripPage() {
     }
     setSaving(true);
     try {
-      await saveItinerary({
+      const created = await saveItinerary({
         title: plan.title,
         preferences: lastRequest,
         plan,
       });
       setSaved(true);
-      toastSuccess("Saved to My Trips!", "Open My Trips anytime to view this itinerary.");
+      setSavedShareToken(created.share_token);
+      toastSuccess(
+        "Saved to My Trips!",
+        "You can now copy a public Share Link or check live weather in My Trips.",
+      );
     } catch (err) {
       toastError("Save failed", err instanceof ApiError ? err.message : "Please try again.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleReplanDay(dayNumber: number, reason: string) {
+    if (!plan) return;
+    setReplanningDay(dayNumber);
+    try {
+      const updated = await replanTripDay({ plan, day_number: dayNumber, reason });
+      setPlan(updated);
+      setSaved(false);
+      toastSuccess(
+        `Day ${dayNumber} re-planned!`,
+        `Budget recalculated: $${Math.round(updated.budget_breakdown.total_usd).toLocaleString()} USD.`,
+      );
+    } catch (err) {
+      toastError("Re-plan failed", err instanceof ApiError ? err.message : "Please try again.");
+    } finally {
+      setReplanningDay(null);
+    }
+  }
+
+  async function copyShareUrl() {
+    if (!savedShareToken) return;
+    const url = `${window.location.origin}/trips/${savedShareToken}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toastSuccess("Public Share Link copied!", url);
+    } catch {
+      toastInfo("Share Link ready", url);
     }
   }
 
@@ -614,25 +745,59 @@ export default function PlanTripPage() {
                 <p className="max-w-3xl text-sm text-muted-foreground">{plan.summary}</p>
               </div>
 
-              <Button
-                type="button"
-                variant={saved ? "outline" : "default"}
-                disabled={saving || saved}
-                onClick={handleSave}
-                className="shrink-0"
-              >
-                {saved ? (
+              <div className="no-print flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPostcardOpen(true)}
+                >
+                  <ImageIcon className="h-4 w-4 text-primary" />
+                  Postcard
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => window.print()}
+                >
+                  <Printer className="h-4 w-4" />
+                  Print / PDF
+                </Button>
+                {savedShareToken && (
                   <>
-                    <BookmarkCheck className="h-4 w-4 text-primary" />
-                    Saved in My Trips
-                  </>
-                ) : (
-                  <>
-                    <BookmarkPlus className="h-4 w-4" />
-                    {saving ? "Saving…" : "Save to My Trips"}
+                    <Button type="button" variant="outline" size="sm" onClick={copyShareUrl}>
+                      <Share2 className="h-4 w-4 text-primary" />
+                      Copy Share Link
+                    </Button>
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/trips/${savedShareToken}`} target="_blank">
+                        Open
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
                   </>
                 )}
-              </Button>
+                <Button
+                  type="button"
+                  variant={saved ? "outline" : "default"}
+                  disabled={saving || saved}
+                  onClick={handleSave}
+                  className="shrink-0"
+                >
+                  {saved ? (
+                    <>
+                      <BookmarkCheck className="h-4 w-4 text-primary" />
+                      Saved
+                    </>
+                  ) : (
+                    <>
+                      <BookmarkPlus className="h-4 w-4" />
+                      {saving ? "Saving…" : "Save to My Trips"}
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
             {/* 4 Quick Clickable KPI Tiles */}
@@ -852,12 +1017,19 @@ export default function PlanTripPage() {
                       key={day.day}
                       day={day}
                       onOpenOnMap={openDayOnMap}
+                      onReplanDay={handleReplanDay}
+                      replanningDay={replanningDay}
                     />
                   ))}
                 </div>
               ) : activeDayObj ? (
                 <div className="space-y-4">
-                  <DayScheduleCard day={activeDayObj} onOpenOnMap={openDayOnMap} />
+                  <DayScheduleCard
+                    day={activeDayObj}
+                    onOpenOnMap={openDayOnMap}
+                    onReplanDay={handleReplanDay}
+                    replanningDay={replanningDay}
+                  />
 
                   {/* Bottom Day-to-Day Quick Navigation */}
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 px-4 py-2.5 text-xs">
@@ -1281,6 +1453,12 @@ export default function PlanTripPage() {
               </Card>
             </section>
           )}
+          {/* AI Trip Postcard Modal */}
+          <TripPostcardModal
+            open={postcardOpen}
+            onClose={() => setPostcardOpen(false)}
+            plan={plan}
+          />
         </div>
       )}
       </div>

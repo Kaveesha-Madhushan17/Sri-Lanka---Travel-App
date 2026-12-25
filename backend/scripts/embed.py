@@ -175,25 +175,50 @@ async def run_embed(target_store: str) -> None:
         raw_chunks = await collect_chunks(db)
         print(f"Collected {len(raw_chunks)} knowledge chunks from PostgreSQL.")
 
-        vectors = await embed_documents([c.content for c in raw_chunks])
-        records = [
-            ChunkRecord(
-                chunk_key=c.chunk_key,
-                source_type=c.source_type,
-                source_id=c.source_id,
-                title=c.title,
-                url=c.url,
-                content=c.content,
-                embedding=vec,
-            )
-            for c, vec in zip(raw_chunks, vectors, strict=True)
-        ]
-
         targets = ["pgvector", "pinecone"] if target_store == "both" else [target_store]
+        vectors_by_dim: dict[int, list[list[float]]] = {}
+
         for store_name in targets:
             store = get_vector_store(store_name)
+            if await store.uses_integrated_embeddings():
+                print(f"Uploading {len(raw_chunks)} documents to {store.name} (server-side integrated embeddings)...")
+                records = [
+                    ChunkRecord(
+                        chunk_key=c.chunk_key,
+                        source_type=c.source_type,
+                        source_id=c.source_id,
+                        title=c.title,
+                        url=c.url,
+                        content=c.content,
+                        embedding=[],
+                    )
+                    for c in raw_chunks
+                ]
+                count = await store.upsert(records, db=db)
+                print(f"Upserted {count} documents into {store.name}.")
+                continue
+
+            dims = await store.get_dimensions()
+            if dims not in vectors_by_dim:
+                print(f"Generating {dims}-dimensional embeddings via {settings.gemini_embedding_model}...")
+                vectors_by_dim[dims] = await embed_documents(
+                    [c.content for c in raw_chunks],
+                    dimensions=dims,
+                )
+            records = [
+                ChunkRecord(
+                    chunk_key=c.chunk_key,
+                    source_type=c.source_type,
+                    source_id=c.source_id,
+                    title=c.title,
+                    url=c.url,
+                    content=c.content,
+                    embedding=vec,
+                )
+                for c, vec in zip(raw_chunks, vectors_by_dim[dims], strict=True)
+            ]
             count = await store.upsert(records, db=db)
-            print(f"Upserted {count} embedded chunks into {store.name}.")
+            print(f"Upserted {count} embedded chunks ({dims}-d) into {store.name}.")
 
     await engine.dispose()
 

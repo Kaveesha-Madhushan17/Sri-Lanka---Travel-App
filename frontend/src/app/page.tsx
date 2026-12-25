@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bot,
   Building2,
+  Camera,
   Compass,
   Landmark,
   Map as MapIcon,
@@ -262,7 +263,7 @@ export default async function HomePage() {
               </p>
             </div>
 
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-6 lg:grid-cols-3">
               {/* Card 1: 4-Agent Trip Planner */}
               <div className="flex flex-col justify-between gap-6 rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-sm">
                 <div className="space-y-4">
@@ -351,6 +352,52 @@ export default async function HomePage() {
                   >
                     <Link href="/chat">
                       Ask AI Concierge
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+
+              {/* Card 3: AI Photo Lens (Multimodal Vision) */}
+              <div className="flex flex-col justify-between gap-6 rounded-2xl border border-white/15 bg-white/10 p-6 backdrop-blur-sm">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
+                      <Camera className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-xl font-semibold">AI Photo Lens</h3>
+                      <p className="text-xs text-emerald-200/80">
+                        Gemini Multimodal Vision + OCR
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-sm leading-relaxed text-emerald-50/85">
+                    Upload a photo of a temple, local curry, wildlife encounter, or Sinhala
+                    signboard — get instant identification, translation and verified DB fees.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 text-xs">
+                    <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1 text-emerald-100">
+                      Landmark ID
+                    </span>
+                    <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1 text-emerald-100">
+                      Food &amp; Spice
+                    </span>
+                    <span className="rounded-full border border-white/20 bg-black/25 px-3 py-1 text-emerald-100">
+                      Sinhala / Tamil OCR
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <Button
+                    asChild
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full border-white/40 bg-transparent text-white hover:bg-white hover:text-[#123322]"
+                  >
+                    <Link href="/lens">
+                      Open Photo Lens
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </Button>
