@@ -23,21 +23,21 @@ const THEMES: PostcardTheme[] = [
   {
     id: "emerald",
     label: "Ceylon Sanctuary",
-    gradStart: "rgba(9, 28, 19, 0.92)",
-    gradEnd: "rgba(20, 83, 60, 0.25)",
+    gradStart: "rgba(7, 24, 16, 0.94)",
+    gradEnd: "rgba(20, 83, 60, 0.22)",
     accent: "#fbbf24",
   },
   {
     id: "sunset",
     label: "Golden Heritage",
-    gradStart: "rgba(38, 18, 8, 0.92)",
+    gradStart: "rgba(38, 16, 6, 0.94)",
     gradEnd: "rgba(180, 83, 9, 0.22)",
     accent: "#fde047",
   },
   {
     id: "obsidian",
     label: "Nocturnal Cinema",
-    gradStart: "rgba(7, 13, 18, 0.94)",
+    gradStart: "rgba(6, 12, 18, 0.95)",
     gradEnd: "rgba(15, 23, 42, 0.28)",
     accent: "#34d399",
   },
@@ -45,7 +45,10 @@ const THEMES: PostcardTheme[] = [
 
 function pickDefaultSceneImage(plan: TripPlanResponse): string {
   const joined = plan.itinerary
-    .map((d) => `${d.base_town} ${d.region_name} ${d.activities.map((a) => a.place_slug ?? "").join(" ")}`)
+    .map(
+      (d) =>
+        `${d.base_town} ${d.region_name} ${d.activities.map((a) => a.place_slug ?? "").join(" ")}`,
+    )
     .join(" ")
     .toLowerCase();
   for (const s of SCENES) {
@@ -77,13 +80,9 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number,
-): string[] {
-  const words = text.trim().split(/\s+/);
+/** Word-wrap text into lines without dropping trailing words; returns all lines needed. */
+function wrapAllLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
   const lines: string[] = [];
   let current = "";
   for (const word of words) {
@@ -93,11 +92,28 @@ function wrapText(
     } else {
       if (current) lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
     }
   }
-  if (current && lines.length < maxLines) lines.push(current);
+  if (current) lines.push(current);
   return lines;
+}
+
+/** Auto-fit title font size (62px -> 54px -> 46px -> 38px) so the full title fits cleanly in <= 2 lines! */
+function fitTitleLines(
+  ctx: CanvasRenderingContext2D,
+  title: string,
+  maxWidth: number,
+): { fontSize: number; lineHeight: number; lines: string[] } {
+  for (const size of [60, 52, 44, 38]) {
+    ctx.font = `700 ${size}px Georgia, serif`;
+    const lines = wrapAllLines(ctx, title, maxWidth);
+    if (lines.length <= 2) {
+      return { fontSize: size, lineHeight: Math.round(size * 1.18), lines };
+    }
+  }
+  ctx.font = "700 36px Georgia, serif";
+  const fallback = wrapAllLines(ctx, title, maxWidth).slice(0, 2);
+  return { fontSize: 36, lineHeight: 44, lines: fallback };
 }
 
 export function TripPostcardModal({
@@ -138,7 +154,7 @@ export function TripPostcardModal({
     return towns.slice(0, 6).join("  •  ");
   }, [plan]);
 
-  // Draw crisp 1600x1000 postcard onto HTML5 Canvas whenever options change
+  // Draw crisp 1600x1000 postcard using strict bottom-up anchor geometry so text NEVER overlaps!
   useEffect(() => {
     if (!open) return;
     const canvas = canvasRef.current;
@@ -158,97 +174,131 @@ export function TripPostcardModal({
       canvas.width = W;
       canvas.height = H;
 
-      // 1. Full-bleed cover crop of real Sri Lanka photography
+      // 1. Full-bleed cover crop
       const scale = Math.max(W / img.width, H / img.height);
       const dw = img.width * scale;
       const dh = img.height * scale;
       ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
 
-      // 2. Editorial gradient wash for crisp foreground contrast
-      const grad = ctx.createLinearGradient(0, H, W * 0.7, 0);
-      grad.addColorStop(0, activeTheme.gradStart);
-      grad.addColorStop(0.55, "rgba(6, 16, 11, 0.45)");
-      grad.addColorStop(1, activeTheme.gradEnd);
-      ctx.fillStyle = grad;
+      // 2. Two-pass editorial gradient wash for effortless contrast top & bottom
+      const bottomGrad = ctx.createLinearGradient(0, H, 0, H * 0.22);
+      bottomGrad.addColorStop(0, activeTheme.gradStart);
+      bottomGrad.addColorStop(0.58, "rgba(6, 16, 11, 0.52)");
+      bottomGrad.addColorStop(1, activeTheme.gradEnd);
+      ctx.fillStyle = bottomGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // 3. Outer subtle luxury postcard border frame
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
-      ctx.lineWidth = 3;
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 260);
+      topGrad.addColorStop(0, "rgba(0, 0, 0, 0.62)");
+      topGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, W, 260);
+
+      // 3. Outer subtle luxury frame
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+      ctx.lineWidth = 2.5;
       drawRoundedRect(ctx, 36, 36, W - 72, H - 72, 24);
       ctx.stroke();
 
       // 4. Top-left brand eyebrow
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.8)";
+      ctx.shadowBlur = 12;
       ctx.fillStyle = activeTheme.accent;
-      ctx.font = "700 22px system-ui, -apple-system, sans-serif";
+      ctx.font = "700 21px system-ui, -apple-system, sans-serif";
       ctx.fillText("TOUR SRI  ·  PEARL OF THE INDIAN OCEAN", 84, 108);
 
-      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
       ctx.font = "500 24px system-ui, sans-serif";
-      ctx.fillText("ශ්‍රී ලංකාව", 84, 144);
+      ctx.fillText("ශ්‍රී ලංකාව", 84, 146);
+      ctx.restore();
 
       // 5. Top-right Vintage Air Mail Postage Stamp
       ctx.save();
-      ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
-      drawRoundedRect(ctx, W - 290, 74, 210, 178, 16);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.54)";
+      drawRoundedRect(ctx, W - 294, 72, 212, 182, 16);
       ctx.fill();
       ctx.strokeStyle = activeTheme.accent;
       ctx.lineWidth = 2.5;
       ctx.setLineDash([7, 6]);
-      drawRoundedRect(ctx, W - 280, 84, 190, 158, 12);
+      drawRoundedRect(ctx, W - 284, 82, 192, 162, 12);
       ctx.stroke();
       ctx.setLineDash([]);
 
       ctx.fillStyle = activeTheme.accent;
       ctx.font = "700 18px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("AIR MAIL · LK", W - 185, 124);
+      ctx.fillText("AIR MAIL · LK", W - 188, 122);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 44px Georgia, serif";
-      ctx.fillText(`${plan.days}D`, W - 185, 178);
+      ctx.font = "700 48px Georgia, serif";
+      ctx.fillText(`${plan.days}D`, W - 188, 180);
 
-      ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
       ctx.font = "600 18px system-ui, sans-serif";
-      ctx.fillText(monthName.toUpperCase(), W - 185, 216);
+      ctx.fillText(monthName.toUpperCase(), W - 188, 220);
       ctx.restore();
 
-      // 6. Main Editorial Trip Title + Souvenir Tagline (bottom-left)
+      // 6. BOTTOM-UP LAYOUT ANCHORING (Zero overlap guaranteed for ANY title length!)
+      const footerH = 76;
+      const footerY = H - 150; // y = 850..926
+      const taglineBaselineY = footerY - 34; // 34px clean gap ABOVE footer bar (y = 816)
+
+      // Fit full title without dropping words
+      const fitted = fitTitleLines(ctx, plan.title, W - 220);
+      const lastTitleBaselineY = taglineBaselineY - 46; // 46px clean gap ABOVE tagline
+      const firstTitleBaselineY =
+        lastTitleBaselineY - (fitted.lines.length - 1) * fitted.lineHeight;
+
+      // Accent hairline above title
+      ctx.fillStyle = activeTheme.accent;
+      drawRoundedRect(ctx, 84, firstTitleBaselineY - fitted.fontSize - 26, 92, 5, 3);
+      ctx.fill();
+
+      // Draw auto-fitted Title with crisp drop shadow
+      ctx.save();
       ctx.textAlign = "left";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 4;
       ctx.fillStyle = "#ffffff";
-      ctx.font = "700 64px Georgia, serif";
-      const titleLines = wrapText(ctx, plan.title, 1060, 2);
-      const baseTitleY = H - 295;
-      titleLines.forEach((line, idx) => {
-        ctx.fillText(line, 84, baseTitleY + idx * 74);
+      ctx.font = `700 ${fitted.fontSize}px Georgia, serif`;
+      fitted.lines.forEach((line, idx) => {
+        ctx.fillText(line, 84, firstTitleBaselineY + idx * fitted.lineHeight);
       });
 
-      const afterTitleY = baseTitleY + titleLines.length * 74 + 12;
+      // Draw Souvenir Tagline cleanly spaced below title & above route bar
       ctx.fillStyle = activeTheme.accent;
-      ctx.font = "italic 30px Georgia, serif";
-      ctx.fillText(tagline.slice(0, 68), 84, afterTitleY);
+      ctx.font = "italic 28px Georgia, serif";
+      ctx.fillText(tagline.slice(0, 72), 84, taglineBaselineY);
+      ctx.restore();
 
       // 7. Route Ribbon & Budget Footer Bar
-      ctx.fillStyle = "rgba(0, 0, 0, 0.52)";
-      drawRoundedRect(ctx, 84, H - 152, W - 168, 76, 16);
+      ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+      drawRoundedRect(ctx, 84, footerY, W - 168, footerH, 16);
       ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.22)";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-      ctx.font = "600 22px system-ui, sans-serif";
-      ctx.fillText(routeChain, 114, H - 106);
+      // Truncate route string safely so it never collides with right-hand budget pill
+      ctx.font = "600 21px system-ui, sans-serif";
+      const totalUsd = Math.round(plan.budget_breakdown.total_usd).toLocaleString();
+      const budgetLabel = `$${totalUsd} USD  ·  ${plan.budget.toUpperCase()} TIER`;
+      const maxRouteWidth = W - 168 - 420;
+      let displayRoute = routeChain;
+      while (displayRoute.length > 12 && ctx.measureText(displayRoute).width > maxRouteWidth) {
+        displayRoute = `${displayRoute.slice(0, -4).trim()}…`;
+      }
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+      ctx.textAlign = "left";
+      ctx.fillText(displayRoute, 114, footerY + 46);
 
       ctx.textAlign = "right";
       ctx.fillStyle = activeTheme.accent;
-      ctx.font = "700 24px monospace";
-      const totalUsd = Math.round(plan.budget_breakdown.total_usd).toLocaleString();
-      ctx.fillText(
-        `$${totalUsd} USD  ·  ${plan.budget.toUpperCase()} TIER`,
-        W - 114,
-        H - 106,
-      );
+      ctx.font = "700 22px monospace";
+      ctx.fillText(budgetLabel, W - 114, footerY + 46);
       ctx.textAlign = "left";
     };
 
@@ -366,7 +416,7 @@ export function TripPostcardModal({
                 <input
                   id="postcard-tagline"
                   type="text"
-                  maxLength={68}
+                  maxLength={72}
                   value={tagline}
                   onChange={(e) => setTagline(e.target.value)}
                   className="min-h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"

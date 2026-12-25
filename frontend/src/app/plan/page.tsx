@@ -21,11 +21,12 @@ import {
   CloudRain,
   Compass,
   ExternalLink,
+  FileText,
   Image as ImageIcon,
   Layers,
   Loader2,
   MapPin,
-  Printer,
+  PenSquare,
   RefreshCw,
   Share2,
   SlidersHorizontal,
@@ -37,6 +38,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/auth-provider";
+import { ManualTripBuilder } from "@/components/manual-trip-builder";
 import { PageHero } from "@/components/page-hero";
 import { useToast } from "@/components/toast-provider";
 import { TripPostcardModal } from "@/components/trip-postcard-modal";
@@ -54,6 +56,7 @@ import {
   type TripPlanResponse,
 } from "@/lib/api/client";
 import { DAY_COLORS, MONTHS } from "@/lib/constants";
+import { exportItineraryBrochurePdf } from "@/lib/export-itinerary-pdf";
 
 const ItineraryMap = dynamic(() => import("@/components/itinerary-map"), {
   ssr: false,
@@ -339,6 +342,7 @@ export default function PlanTripPage() {
   const [lastRequest, setLastRequest] = useState<TripPlanRequest | null>(null);
 
   // Dashboard UX state
+  const [plannerMode, setPlannerMode] = useState<"ai" | "manual">("ai");
   const [formExpanded, setFormExpanded] = useState(true);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("schedule");
   const [selectedDay, setSelectedDay] = useState<number | "all">(1);
@@ -447,6 +451,37 @@ export default function PlanTripPage() {
     }
   }
 
+  function handleExportBrochure() {
+    if (!plan) return;
+    const opened = exportItineraryBrochurePdf(plan);
+    if (!opened) {
+      toastError(
+        "Popup blocked",
+        "Allow popups in your browser to open the A4 Travel Brochure PDF view.",
+      );
+    }
+  }
+
+  function handleManualComplete(customPlan: TripPlanResponse, customPrefs: TripPlanRequest) {
+    setPlan(customPlan);
+    setLastRequest(customPrefs);
+    setDays(customPlan.days);
+    setBudget(customPlan.budget);
+    setStartCity(customPlan.start_city);
+    setMonth(customPlan.month);
+    setSaved(false);
+    setSavedShareToken(null);
+    setPlannerMode("ai");
+    setFormExpanded(false);
+    setActiveTab("schedule");
+    setSelectedDay(customPlan.itinerary[0]?.day ?? 1);
+    setMapDayFilter("all");
+    toastSuccess(
+      "Custom itinerary built!",
+      `${customPlan.days}-day plan ready — preview map, export Brochure PDF, or Save to My Trips.`,
+    );
+  }
+
   function handleTabKeyDown(e: React.KeyboardEvent, idx: number) {
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "Home" && e.key !== "End") {
       return;
@@ -534,9 +569,67 @@ export default function PlanTripPage() {
       />
 
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+        {/* Planner Mode Switcher: AI Multi-Agent vs Manual Trip Organizer */}
+        <div className="no-print grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setPlannerMode("ai")}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
+              plannerMode === "ai"
+                ? "border-primary bg-accent/40 shadow-xs ring-1 ring-primary"
+                : "bg-card hover:border-primary/40"
+            }`}
+          >
+            <span
+              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                plannerMode === "ai"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">AI Multi-Agent Planner</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                4 LangGraph agents research routes, check live weather, pick stays &amp; audit budget.
+              </p>
+            </div>
+          </button>
 
-      {/* Auto-Collapsible Preferences Bar / Form */}
-      {plan && !formExpanded ? (
+          <button
+            type="button"
+            onClick={() => setPlannerMode("manual")}
+            className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
+              plannerMode === "manual"
+                ? "border-primary bg-accent/40 shadow-xs ring-1 ring-primary"
+                : "bg-card hover:border-primary/40"
+            }`}
+          >
+            <span
+              className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                plannerMode === "manual"
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              <PenSquare className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">Manual Trip Organizer</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Hand-pick verified Sri Lanka destinations, hotels &amp; days with live USD/LKR totals.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {/* Manual Builder Mode */}
+        {plannerMode === "manual" && <ManualTripBuilder onComplete={handleManualComplete} />}
+
+        {/* Auto-Collapsible Preferences Bar / Form (AI Mode) */}
+        {plannerMode === "ai" &&
+          (plan && !formExpanded ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
@@ -706,10 +799,10 @@ export default function PlanTripPage() {
             </form>
           </CardContent>
         </Card>
-      )}
+      ))}
 
       {/* Multi-Agent Progress Skeleton */}
-      {loading && (
+      {plannerMode === "ai" && loading && (
         <Card className="border-primary/30 bg-accent/30">
           <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
             <Bot className="h-8 w-8 animate-pulse text-primary" />
@@ -723,7 +816,7 @@ export default function PlanTripPage() {
       )}
 
       {/* Generated Itinerary Travel Dashboard */}
-      {plan && !loading && (
+      {plannerMode === "ai" && plan && !loading && (
         <div className="space-y-5">
           {/* Compact Banner + Scannable KPI Strip */}
           <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
@@ -759,10 +852,10 @@ export default function PlanTripPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => window.print()}
+                  onClick={handleExportBrochure}
                 >
-                  <Printer className="h-4 w-4" />
-                  Print / PDF
+                  <FileText className="h-4 w-4 text-primary" />
+                  Brochure PDF
                 </Button>
                 {savedShareToken && (
                   <>
