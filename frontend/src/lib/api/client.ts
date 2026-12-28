@@ -595,3 +595,51 @@ export async function analyzeLensPhoto(params: {
   }
   return (await res.json()) as LensAnalysisOut;
 }
+
+// --- Sprint D: Smart Toolkit (Live Currency Rates & AI Speech Translator) ---
+
+export type SupportedCurrency = "USD" | "LKR" | "EUR" | "GBP";
+export type TranslateSourceLang = "auto" | "en" | "si" | "ta";
+export type TranslateTargetLang = "en" | "si" | "ta";
+export type TranslateContext =
+  | "general"
+  | "tuktuk"
+  | "food"
+  | "temple"
+  | "shopping"
+  | "emergency";
+
+export type ExchangeRatesOut = {
+  base: "USD";
+  rates: Record<string, number>;
+  source: "live_api" | "fallback";
+  cached: boolean;
+  fetched_at: string;
+};
+
+export type TranslateRequest = {
+  text: string;
+  source_lang?: TranslateSourceLang;
+  target_lang: TranslateTargetLang;
+  context?: TranslateContext;
+};
+
+export type TranslateResponse = {
+  source_lang_detected: string;
+  target_lang: TranslateTargetLang;
+  original_text: string;
+  translated_text: string;
+  phonetic_pronunciation: string;
+  polite_form: string | null;
+  cultural_note: string;
+  speech_locale: string;
+  model: string;
+};
+
+export function getExchangeRates(): Promise<ExchangeRatesOut> {
+  return apiFetch<ExchangeRatesOut>("/api/v1/toolkit/rates");
+}
+
+export function translateTravelPhrase(body: TranslateRequest): Promise<TranslateResponse> {
+  return apiFetch<TranslateResponse>("/api/v1/toolkit/translate", jsonRequest("POST", body));
+}

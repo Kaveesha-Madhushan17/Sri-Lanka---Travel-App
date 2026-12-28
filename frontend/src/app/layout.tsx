@@ -6,6 +6,7 @@ import { Playfair_Display, Plus_Jakarta_Sans } from "next/font/google";
 import "leaflet/dist/leaflet.css";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
+import { CurrencyProvider } from "@/components/currency-provider";
 import { Footer } from "@/components/footer";
 import { Navbar } from "@/components/navbar";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -41,13 +42,15 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <ThemeProvider>
-          <ToastProvider>
-            <AuthProvider>
-              <Navbar />
-              <main className="flex-1 pt-16">{children}</main>
-              <Footer />
-            </AuthProvider>
-          </ToastProvider>
+          <CurrencyProvider>
+            <ToastProvider>
+              <AuthProvider>
+                <Navbar />
+                <main className="flex-1 pt-16">{children}</main>
+                <Footer />
+              </AuthProvider>
+            </ToastProvider>
+          </CurrencyProvider>
         </ThemeProvider>
       </body>
     </html>

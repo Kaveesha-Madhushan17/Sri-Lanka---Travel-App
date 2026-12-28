@@ -13,6 +13,8 @@ import {
   ExternalLink,
   Globe,
   Landmark,
+  Mic,
+  MicOff,
   Mountain,
   RotateCcw,
   Send,
@@ -21,6 +23,8 @@ import {
   Sun,
   TrainFront,
   User,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 import { MarkdownContent } from "@/components/markdown-content";
@@ -34,6 +38,15 @@ import {
   type ChatSource,
   type ChatStatusOut,
 } from "@/lib/api/client";
+import {
+  getSpeechRecognitionCtor,
+  isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported,
+  speakText,
+  stopSpeaking,
+  type BrowserSpeechRecognition,
+} from "@/lib/speech";
+import { safeExternalUrl } from "@/lib/utils";
 
 const STARTER_PROMPTS = [
   {
@@ -79,8 +92,31 @@ export default function ChatPage() {
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
+  // Sprint D — Voice AI Travel Guide state (Web Speech API STT + TTS)
+  const [sttSupported, setSttSupported] = useState(false);
+  const [ttsSupported, setTtsSupported] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceLang, setVoiceLang] = useState<"en-US" | "si-LK" | "ta-LK">("en-US");
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [speakingId, setSpeakingId] = useState<number | null>(null);
+
   const abortRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const autoSpeakRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
+
+  useEffect(() => {
+    setSttSupported(isSpeechRecognitionSupported());
+    setTtsSupported(isSpeechSynthesisSupported());
+    return () => {
+      recognitionRef.current?.abort();
+      stopSpeaking();
+    };
+  }, []);
 
   useEffect(() => {
     getChatStatus()
@@ -112,10 +148,95 @@ export default function ChatPage() {
   function handleClearChat() {
     abortRef.current?.abort();
     abortRef.current = null;
+    recognitionRef.current?.abort();
+    setListening(false);
+    stopSpeaking();
+    setSpeakingId(null);
     setSending(false);
     setMessages([]);
     setInput("");
     toastInfo("Chat cleared", "Started a fresh conversation.");
+  }
+
+  function toggleSpeakMessage(msg: Message) {
+    if (speakingId === msg.id) {
+      stopSpeaking();
+      setSpeakingId(null);
+      return;
+    }
+    const started = speakText(msg.content, {
+      lang: "en-US",
+      onStart: () => setSpeakingId(msg.id),
+      onEnd: () => setSpeakingId((prev) => (prev === msg.id ? null : prev)),
+      onError: () => setSpeakingId((prev) => (prev === msg.id ? null : prev)),
+    });
+    if (!started) {
+      toastError("Voice playback unavailable", "Your browser does not support speech synthesis.");
+    }
+  }
+
+  function toggleVoiceInput() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) {
+      toastInfo(
+        "Voice input not supported",
+        "Try Chrome or Edge for live microphone speech-to-text.",
+      );
+      return;
+    }
+
+    stopSpeaking();
+    setSpeakingId(null);
+
+    const rec = new Ctor();
+    rec.lang = voiceLang;
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    let finalTranscript = "";
+    rec.onstart = () => setListening(true);
+    rec.onresult = (event) => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0]?.transcript ?? "";
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript;
+        } else {
+          interim += transcript;
+        }
+      }
+      setInput((finalTranscript + interim).trim());
+    };
+    rec.onerror = (ev) => {
+      setListening(false);
+      if (ev.error === "not-allowed") {
+        toastError("Microphone blocked", "Allow microphone access in your browser to use Voice AI.");
+      } else if (ev.error !== "aborted" && ev.error !== "no-speech") {
+        toastError("Voice recognition error", `Speech error: ${ev.error}`);
+      }
+    };
+    rec.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+      const spoken = finalTranscript.trim();
+      if (spoken) {
+        // Automatically enable voice reply for spoken questions if browser supports TTS
+        askQuestion(spoken, true);
+      }
+    };
+
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+    } catch {
+      setListening(false);
+    }
   }
 
   async function handleCopy(msg: Message) {
@@ -129,9 +250,12 @@ export default function ChatPage() {
     }
   }
 
-  async function askQuestion(rawQuestion: string) {
+  async function askQuestion(rawQuestion: string, triggeredByVoice = false) {
     const question = rawQuestion.trim();
     if (!question || sending) return;
+
+    stopSpeaking();
+    setSpeakingId(null);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -148,6 +272,8 @@ export default function ChatPage() {
     setMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
     setInput("");
     setSending(true);
+
+    let fullAnswer = "";
 
     try {
       await streamChatAnswer(question, {
@@ -168,6 +294,7 @@ export default function ChatPage() {
           );
         },
         onToken: (text) => {
+          fullAnswer += text;
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + text } : m)),
           );
@@ -186,6 +313,14 @@ export default function ChatPage() {
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, streaming: false } : m)),
           );
+          if ((autoSpeakRef.current || triggeredByVoice) && fullAnswer.trim()) {
+            speakText(fullAnswer, {
+              lang: "en-US",
+              onStart: () => setSpeakingId(assistantId),
+              onEnd: () => setSpeakingId((prev) => (prev === assistantId ? null : prev)),
+              onError: () => setSpeakingId((prev) => (prev === assistantId ? null : prev)),
+            });
+          }
         },
       });
     } catch (err) {
@@ -261,6 +396,31 @@ export default function ChatPage() {
                   Pinecone
                 </button>
               </div>
+            )}
+
+            {/* Voice Guide Auto-Speak Toggle */}
+            {ttsSupported && (
+              <Button
+                type="button"
+                variant={autoSpeak ? "default" : "outline"}
+                size="sm"
+                onClick={() => {
+                  const next = !autoSpeak;
+                  setAutoSpeak(next);
+                  if (!next) {
+                    stopSpeaking();
+                    setSpeakingId(null);
+                  }
+                }}
+                title="Automatically read AI answers aloud"
+              >
+                {autoSpeak ? (
+                  <Volume2 className="h-3.5 w-3.5" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden sm:inline">{autoSpeak ? "Voice On" : "Voice"}</span>
+              </Button>
             )}
 
             {/* Clear / New Chat button */}
@@ -370,24 +530,50 @@ export default function ChatPage() {
                         </div>
 
                         {msg.content && !msg.streaming && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(msg)}
-                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                            title="Copy answer"
-                          >
-                            {copiedId === msg.id ? (
-                              <>
-                                <Check className="h-3 w-3 text-primary" />
-                                Copied
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="h-3 w-3" />
-                                Copy
-                              </>
+                          <div className="flex items-center gap-1">
+                            {ttsSupported && (
+                              <button
+                                type="button"
+                                onClick={() => toggleSpeakMessage(msg)}
+                                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] transition-colors ${
+                                  speakingId === msg.id
+                                    ? "bg-primary/15 font-semibold text-primary"
+                                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                }`}
+                                title={speakingId === msg.id ? "Stop reading" : "Read answer aloud"}
+                              >
+                                {speakingId === msg.id ? (
+                                  <>
+                                    <VolumeX className="h-3 w-3" />
+                                    Stop
+                                  </>
+                                ) : (
+                                  <>
+                                    <Volume2 className="h-3 w-3" />
+                                    Listen
+                                  </>
+                                )}
+                              </button>
                             )}
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(msg)}
+                              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              title="Copy answer"
+                            >
+                              {copiedId === msg.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-primary" />
+                                  Copied
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" />
+                                  Copy
+                                </>
+                              )}
+                            </button>
+                          </div>
                         )}
                       </div>
                     )}
@@ -413,22 +599,31 @@ export default function ChatPage() {
                           Sources
                         </p>
                         <div className="flex flex-wrap gap-1.5">
-                          {msg.sources.map((src) =>
-                            src.external ? (
-                              <a
-                                key={src.url}
-                                href={src.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
-                              >
-                                <ExternalLink className="h-3 w-3" />
-                                {src.title}
-                              </a>
-                            ) : (
+                          {msg.sources.map((src) => {
+                            if (src.external) {
+                              const safeUrl = safeExternalUrl(src.url);
+                              if (!safeUrl) return null;
+                              return (
+                                <a
+                                  key={src.url}
+                                  href={safeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
+                                >
+                                  <ExternalLink className="h-3 w-3" />
+                                  {src.title}
+                                </a>
+                              );
+                            }
+                            return (
                               <Link
                                 key={src.url}
-                                href={src.url}
+                                href={
+                                  src.url.startsWith("/") && !src.url.startsWith("//")
+                                    ? src.url
+                                    : "/destinations"
+                                }
                                 className="inline-flex items-center gap-1 rounded-full border bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:border-primary hover:bg-accent"
                               >
                                 <span>{src.title}</span>
@@ -438,8 +633,8 @@ export default function ChatPage() {
                                   </span>
                                 )}
                               </Link>
-                            ),
-                          )}
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -456,9 +651,59 @@ export default function ChatPage() {
           )}
         </div>
 
-        {/* Bottom Sticky Composer */}
+        {/* Bottom Sticky Composer with Voice Guide Mic */}
         <form onSubmit={handleSubmit} className="border-t bg-background/80 p-3 sm:p-4">
+          {listening && (
+            <div className="mx-auto mb-2 flex max-w-3xl items-center justify-between rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+              <span className="inline-flex items-center gap-2 font-medium">
+                <span className="h-2 w-2 animate-ping rounded-full bg-amber-500" />
+                Listening ({voiceLang === "en-US" ? "English" : voiceLang === "si-LK" ? "Sinhala" : "Tamil"})… speak your Sri Lanka travel question
+              </span>
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                className="font-semibold underline underline-offset-2"
+              >
+                Stop
+              </button>
+            </div>
+          )}
+
           <div className="mx-auto flex max-w-3xl items-center gap-2">
+            {sttSupported && (
+              <div className="flex shrink-0 items-center gap-1">
+                <select
+                  aria-label="Voice input language"
+                  value={voiceLang}
+                  disabled={listening || sending}
+                  onChange={(e) =>
+                    setVoiceLang(e.target.value as "en-US" | "si-LK" | "ta-LK")
+                  }
+                  className="hidden h-11 rounded-xl border border-input bg-card px-2 text-xs font-medium sm:block"
+                >
+                  <option value="en-US">EN</option>
+                  <option value="si-LK">SI</option>
+                  <option value="ta-LK">TA</option>
+                </select>
+                <Button
+                  type="button"
+                  size="lg"
+                  variant={listening ? "gold" : "outline"}
+                  disabled={sending}
+                  onClick={toggleVoiceInput}
+                  title={listening ? "Stop voice input" : "Ask by voice (Voice AI Travel Guide)"}
+                  aria-label={listening ? "Stop voice input" : "Start voice input"}
+                  className="px-3"
+                >
+                  {listening ? (
+                    <MicOff className="h-4 w-4 animate-pulse" />
+                  ) : (
+                    <Mic className="h-4 w-4 text-primary" />
+                  )}
+                </Button>
+              </div>
+            )}
+
             <label htmlFor="chat-question" className="sr-only">
               Ask a Sri Lanka travel question
             </label>
@@ -473,7 +718,11 @@ export default function ChatPage() {
                   askQuestion(input);
                 }
               }}
-              placeholder="Ask about Sigiriya, train fares, best beaches in August, temples…"
+              placeholder={
+                listening
+                  ? "Listening to your voice…"
+                  : "Ask or tap the mic — Sigiriya fees, train fares, beaches in August…"
+              }
               disabled={sending}
               className="min-h-11 flex-1 rounded-xl border border-input bg-card px-4 py-2 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />

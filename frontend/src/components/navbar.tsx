@@ -14,6 +14,7 @@ import {
   ChevronDown,
   Heart,
   Landmark,
+  Languages,
   LogOut,
   Menu,
   Moon,
@@ -30,9 +31,11 @@ import {
 
 import { useAuth } from "@/components/auth-provider";
 import { CommandPalette } from "@/components/command-palette";
+import { CURRENCY_LIST, useCurrency } from "@/components/currency-provider";
 import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/components/toast-provider";
 import { Button } from "@/components/ui/button";
+import type { SupportedCurrency } from "@/lib/api/client";
 
 export const NAV_LINKS = [
   { href: "/", label: "Home" },
@@ -42,12 +45,19 @@ export const NAV_LINKS = [
   { href: "/culture", label: "Culture" },
   { href: "/essentials", label: "Essentials" },
   { href: "/food", label: "Food" },
+  { href: "/toolkit", label: "Smart Toolkit" },
   { href: "/plan", label: "Plan a Trip" },
   { href: "/chat", label: "Ask AI" },
   { href: "/lens", label: "Photo Lens" },
 ];
 
 const GUIDE_LINKS = [
+  {
+    href: "/toolkit",
+    label: "Smart Toolkit & Translator",
+    description: "EN↔SI/TA speech, currency, tuk-tuk meter & Poya",
+    icon: Languages,
+  },
   {
     href: "/getting-around",
     label: "Getting Around",
@@ -80,6 +90,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAuth();
+  const { currency, setCurrency } = useCurrency();
   const { theme, toggleTheme } = useTheme();
   const { info } = useToast();
 
@@ -388,6 +399,25 @@ export function Navbar() {
               </kbd>
             </button>
 
+            {/* Global Live Currency Switcher Pill (USD / LKR / EUR / GBP) */}
+            <select
+              aria-label="Select display currency"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as SupportedCurrency)}
+              className={`h-9 rounded-lg border px-2 text-xs font-semibold transition-colors ${
+                isDarkBar
+                  ? "border-white/20 bg-white/10 text-white hover:bg-white/20"
+                  : "border-input bg-muted/50 text-foreground hover:bg-accent"
+              }`}
+              title="Switch display currency"
+            >
+              {CURRENCY_LIST.map((code) => (
+                <option key={code} value={code} className="bg-card text-foreground">
+                  {code}
+                </option>
+              ))}
+            </select>
+
             {/* Light / Dark Mode Toggle */}
             <button
               type="button"
@@ -594,6 +624,10 @@ export function Navbar() {
                   <Link href="/lens" className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium hover:bg-accent">
                     <Camera className="h-4 w-4 text-primary" />
                     AI Photo Lens (Vision)
+                  </Link>
+                  <Link href="/toolkit" className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium hover:bg-accent">
+                    <Languages className="h-4 w-4 text-primary" />
+                    Smart Toolkit &amp; Speech Translator
                   </Link>
                 </div>
               </div>

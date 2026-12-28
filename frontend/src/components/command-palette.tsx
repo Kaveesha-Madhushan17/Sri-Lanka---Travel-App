@@ -10,6 +10,7 @@ import {
   Compass,
   Heart,
   Landmark,
+  Languages,
   Loader2,
   Map as MapIcon,
   MapPin,
@@ -41,6 +42,7 @@ const QUICK_PAGES: PalettePage[] = [
   { href: "/plan", label: "Plan a Trip (AI)", description: "4-agent LangGraph trip planner", icon: Sparkles },
   { href: "/chat", label: "Ask AI Concierge", description: "RAG chat grounded in verified guides", icon: MessageSquareText },
   { href: "/lens", label: "AI Photo Lens", description: "Identify landmarks, foods & Sinhala signs from photos", icon: Camera },
+  { href: "/toolkit", label: "Smart Toolkit & Translator", description: "Live EN↔SI/TA speech, currency, tuk-tuk meter & Poya calendar", icon: Languages },
   { href: "/my-trips", label: "My Trips", description: "Saved places & AI itineraries", icon: Heart },
 ];
 
