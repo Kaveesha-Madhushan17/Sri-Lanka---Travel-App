@@ -26,7 +26,8 @@ from app.schemas.auth import (
     RouteUpdateIn,
     UploadedImageOut,
 )
-from app.services import image_service
+from app.schemas.observability import AIObservabilitySummaryOut
+from app.services import image_service, observability_service
 
 router = APIRouter(
     prefix="/admin",
@@ -269,7 +270,13 @@ async def admin_upload_image(
     if owner is None:
         raise HTTPException(status_code=404, detail=f"{owner_type.title()} not found")
 
-    file_bytes = await file.read()
+    # Bounded read prevents huge uploads from filling RAM before size validation.
+    file_bytes = await file.read(image_service.MAX_IMAGE_BYTES + 1)
+    if len(file_bytes) > image_service.MAX_IMAGE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Image exceeds the 5 MB size limit.",
+        )
     try:
         uploaded = await image_service.upload_image(
             file_bytes=file_bytes,
@@ -304,3 +311,16 @@ async def admin_upload_image(
     await db.commit()
     await db.refresh(image)
     return image
+
+
+# -------------------- Sprint E: AI Observability --------------------
+
+
+@router.get("/observability", response_model=AIObservabilitySummaryOut)
+async def admin_ai_observability(
+    limit: int = 30,
+    db: AsyncSession = Depends(get_db),
+) -> AIObservabilitySummaryOut:
+    """Aggregated latency, verified-DB hit-rate, error-rate, token usage & recent AI traces."""
+    safe_limit = max(1, min(limit, 100))
+    return await observability_service.get_observability_summary(db, recent_limit=safe_limit)

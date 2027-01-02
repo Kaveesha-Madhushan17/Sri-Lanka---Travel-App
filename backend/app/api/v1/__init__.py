@@ -9,6 +9,7 @@ from app.api.v1.routers import (
     favourites,
     health,
     lens,
+    mcp,
     places,
     planning,
     practical,
@@ -30,3 +31,4 @@ api_router.include_router(chat.router)
 api_router.include_router(planning.router)
 api_router.include_router(lens.router)
 api_router.include_router(toolkit.router)
+api_router.include_router(mcp.router)

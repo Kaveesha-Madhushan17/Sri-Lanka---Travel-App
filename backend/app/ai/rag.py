@@ -15,12 +15,14 @@ Flow:
 
 from collections.abc import AsyncGenerator
 import json
+import time
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import embeddings, llm
 from app.ai.vector_store import RetrievedChunk, VectorStoreError, get_vector_store
 from app.core.config import settings
+from app.services.observability_service import record_ai_trace
 
 VERIFIED_DB_SYSTEM_PROMPT = """You are Tour Sri's AI Travel Concierge for Sri Lanka.
 Answer the traveller's question using ONLY the verified Tour Sri context provided below.
@@ -78,6 +80,7 @@ async def stream_rag_answer(
     store_override: str | None = None,
 ) -> AsyncGenerator[str, None]:
     """Yield Server-Sent Events (`meta`, `token`, `done`, or `error`) for a chat turn."""
+    started = time.perf_counter()
     store = get_vector_store(store_override)
 
     try:
@@ -107,6 +110,17 @@ async def stream_rag_answer(
             )
             threshold = settings.rag_similarity_threshold
     except (embeddings.EmbeddingError, VectorStoreError) as exc:
+        await record_ai_trace(
+            db,
+            endpoint="chat",
+            model=settings.gemini_model,
+            mode="retrieval_error",
+            status="error",
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            input_text=question,
+            error_message=str(exc),
+            metadata={"vector_store": store.name},
+        )
         yield _sse("error", {"detail": str(exc)})
         return
 
@@ -128,12 +142,36 @@ async def stream_rag_answer(
             f"Verified Tour Sri Context:\n{_format_context(relevant)}\n\n"
             f"Traveller Question: {question}"
         )
+        answer_parts: list[str] = []
         try:
             async for token in llm.stream_chat(VERIFIED_DB_SYSTEM_PROMPT, user_prompt):
+                answer_parts.append(token)
                 yield _sse("token", {"text": token})
         except llm.LLMError as exc:
+            await record_ai_trace(
+                db,
+                endpoint="chat",
+                model=settings.gemini_model,
+                mode="verified_db",
+                status="error",
+                latency_ms=int((time.perf_counter() - started) * 1000),
+                input_text=question,
+                error_message=str(exc),
+                metadata={"vector_store": store.name, "sources_count": len(sources)},
+            )
             yield _sse("error", {"detail": str(exc)})
             return
+        await record_ai_trace(
+            db,
+            endpoint="chat",
+            model=settings.gemini_model,
+            mode="verified_db",
+            status="ok",
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            input_text=question,
+            output_text="".join(answer_parts),
+            metadata={"vector_store": store.name, "sources_count": len(sources)},
+        )
         yield _sse("done", {})
         return
 
@@ -145,6 +183,17 @@ async def stream_rag_answer(
                 question,
             )
         except llm.LLMError as exc:
+            await record_ai_trace(
+                db,
+                endpoint="chat",
+                model=settings.gemini_model,
+                mode="web_search",
+                status="error",
+                latency_ms=int((time.perf_counter() - started) * 1000),
+                input_text=question,
+                error_message=str(exc),
+                metadata={"vector_store": store.name},
+            )
             yield _sse("error", {"detail": str(exc)})
             return
 
@@ -170,10 +219,26 @@ async def stream_rag_answer(
         chunk_size = 80
         for i in range(0, len(answer), chunk_size):
             yield _sse("token", {"text": answer[i : i + chunk_size]})
+        await record_ai_trace(
+            db,
+            endpoint="chat",
+            model=settings.gemini_model,
+            mode="web_search",
+            status="ok",
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            input_text=question,
+            output_text=answer,
+            metadata={"vector_store": store.name, "sources_count": len(sources)},
+        )
         yield _sse("done", {})
         return
 
     # --- Path C: Strict No-Data Fallback ---
+    no_data_msg = (
+        "I don't have verified information about that in Tour Sri's database yet. "
+        "Try asking about Sri Lankan destinations, seasons, food, transport routes, "
+        "or temple etiquette."
+    )
     yield _sse(
         "meta",
         {
@@ -182,14 +247,16 @@ async def stream_rag_answer(
             "sources": [],
         },
     )
-    yield _sse(
-        "token",
-        {
-            "text": (
-                "I don't have verified information about that in Tour Sri's database yet. "
-                "Try asking about Sri Lankan destinations, seasons, food, transport routes, "
-                "or temple etiquette."
-            )
-        },
+    yield _sse("token", {"text": no_data_msg})
+    await record_ai_trace(
+        db,
+        endpoint="chat",
+        model=settings.gemini_model,
+        mode="no_data",
+        status="ok",
+        latency_ms=int((time.perf_counter() - started) * 1000),
+        input_text=question,
+        output_text=no_data_msg,
+        metadata={"vector_store": store.name},
     )
     yield _sse("done", {})

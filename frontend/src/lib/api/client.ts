@@ -643,3 +643,86 @@ export function getExchangeRates(): Promise<ExchangeRatesOut> {
 export function translateTravelPhrase(body: TranslateRequest): Promise<TranslateResponse> {
   return apiFetch<TranslateResponse>("/api/v1/toolkit/translate", jsonRequest("POST", body));
 }
+
+// --- Sprint E: AI Observability & Model Context Protocol (MCP) ---
+
+export type AITraceOut = {
+  id: number;
+  endpoint: string;
+  model: string;
+  mode: string;
+  status: string;
+  latency_ms: number;
+  input_chars: number;
+  output_chars: number;
+  est_input_tokens: number;
+  est_output_tokens: number;
+  input_preview: string;
+  error_message: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+};
+
+export type EndpointMetricOut = {
+  endpoint: string;
+  calls: number;
+  ok_calls: number;
+  error_calls: number;
+  avg_latency_ms: number;
+  total_est_tokens: number;
+};
+
+export type AIObservabilitySummaryOut = {
+  total_calls: number;
+  ok_count: number;
+  error_count: number;
+  error_rate_pct: number;
+  avg_latency_ms: number;
+  p95_latency_ms: number;
+  chat_calls: number;
+  verified_db_hits: number;
+  verified_db_hit_rate_pct: number;
+  total_est_tokens: number;
+  by_endpoint: EndpointMetricOut[];
+  recent_traces: AITraceOut[];
+};
+
+export type McpToolSpec = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+};
+
+export type McpManifestOut = {
+  protocol_version: string;
+  server: { name: string; version: string; description: string };
+  transports: { stdio: string; http_jsonrpc: string };
+  tools: McpToolSpec[];
+  resources: { uri: string; name: string; description: string; mimeType: string }[];
+  client_config_example: Record<string, unknown>;
+};
+
+export function adminGetObservability(limit = 30): Promise<AIObservabilitySummaryOut> {
+  return apiFetch<AIObservabilitySummaryOut>(`/api/v1/admin/observability?limit=${limit}`);
+}
+
+export function getMcpManifest(): Promise<McpManifestOut> {
+  return apiFetch<McpManifestOut>("/api/v1/mcp/manifest");
+}
+
+export function callMcpToolHttp(
+  toolName: string,
+  args: Record<string, unknown>,
+): Promise<{
+  jsonrpc: string;
+  id: number;
+  result?: { content: { type: string; text: string }[]; isError?: boolean };
+  error?: { code: number; message: string };
+}> {
+  return apiFetch("/api/v1/mcp", jsonRequest("POST", {
+    jsonrpc: "2.0",
+    id: Date.now(),
+    method: "tools/call",
+    params: { name: toolName, arguments: args },
+  }));
+}

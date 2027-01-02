@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, CheckCircle2, ImageUp, Plus, Shield, Trash2 } from "lucide-react";
 
+import { AdminObservabilityPanel } from "@/components/admin-observability-panel";
 import { useAuth } from "@/components/auth-provider";
 import { PageHero } from "@/components/page-hero";
 import { useToast } from "@/components/toast-provider";
@@ -43,7 +44,7 @@ import {
   type TravelRouteOut,
 } from "@/lib/api/client";
 
-type Tab = "images" | "places" | "foods" | "articles" | "routes";
+type Tab = "images" | "places" | "foods" | "articles" | "routes" | "ai";
 
 export default function AdminPage() {
   const { user, loading } = useAuth();
@@ -379,6 +380,7 @@ export default function AdminPage() {
     { key: "foods", label: `Foods (${foods.length})` },
     { key: "articles", label: `Articles (${articles.length})` },
     { key: "routes", label: `Routes (${routes.length})` },
+    { key: "ai", label: "AI Observability & MCP" },
   ];
 
   return (
@@ -1057,6 +1059,8 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+      {/* TAB 6: Sprint E — AI Observability & Live MCP Server */}
+      {tab === "ai" && <AdminObservabilityPanel />}
       </div>
     </div>
   );
