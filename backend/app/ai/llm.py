@@ -10,12 +10,19 @@ import base64
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 import json
+import logging
 
 import httpx
 
 from app.core.config import settings
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+logger = logging.getLogger(__name__)
+
+
+def _gemini_headers() -> dict[str, str]:
+    """Pass Gemini API key via HTTP header (never query string) so it cannot leak in URLs/logs."""
+    return {"x-goog-api-key": settings.gemini_api_key}
 
 
 class LLMError(Exception):
@@ -53,15 +60,16 @@ async def stream_chat(
             async with client.stream(
                 "POST",
                 url,
-                params={"alt": "sse", "key": settings.gemini_api_key},
+                params={"alt": "sse"},
+                headers=_gemini_headers(),
                 json=payload,
             ) as res:
                 if res.status_code != 200:
                     raw = await res.aread()
                     try:
-                        detail = json.loads(raw).get("error", {}).get("message", raw.decode())
+                        detail = json.loads(raw).get("error", {}).get("message", "Upstream error")
                     except Exception:
-                        detail = raw.decode(errors="replace")
+                        detail = "Upstream streaming error"
                     raise LLMError(f"Gemini stream error ({res.status_code}): {detail}")
 
                 async for line in res.aiter_lines():
@@ -82,7 +90,8 @@ async def stream_chat(
     except LLMError:
         raise
     except httpx.HTTPError as exc:
-        raise LLMError(f"LLM streaming failed: {exc}") from exc
+        logger.warning("LLM streaming network error: %s", type(exc).__name__)
+        raise LLMError("AI service temporarily unreachable. Please try again shortly.") from exc
 
 
 async def _free_wikipedia_search(query: str, limit: int = 3) -> list[tuple[str, str, str]]:
@@ -140,7 +149,7 @@ async def web_grounded_chat(
         async with httpx.AsyncClient(timeout=45.0) as client:
             res = await client.post(
                 url,
-                params={"key": settings.gemini_api_key},
+                headers=_gemini_headers(),
                 json=payload,
             )
             if res.status_code == 200:
@@ -162,12 +171,16 @@ async def web_grounded_chat(
                             sources.append(WebSource(title=str(title), url=str(uri)))
                     return answer, sources
             elif res.status_code != 429:
-                detail = res.json().get("error", {}).get("message", res.text)
+                try:
+                    detail = res.json().get("error", {}).get("message", "Upstream error")
+                except Exception:
+                    detail = "Upstream web-search error"
                 raise LLMError(f"Gemini web-search error ({res.status_code}): {detail}")
     except LLMError:
         raise
     except (httpx.HTTPError, ValueError) as exc:
-        raise LLMError(f"Web-grounded LLM call failed: {exc}") from exc
+        logger.warning("Web-grounded LLM error: %s", type(exc).__name__)
+        raise LLMError("Web-grounded AI search temporarily unreachable. Please try again.") from exc
 
     # Free-tier fallback when Google Search Grounding quota is unavailable (HTTP 429):
     # retrieve free public Wikipedia snippets and synthesize with standard Gemini chat.
@@ -207,13 +220,16 @@ async def generate_json(system_prompt: str, user_prompt: str) -> dict:
             for attempt in range(3):
                 res = await client.post(
                     url,
-                    params={"key": settings.gemini_api_key},
+                    headers=_gemini_headers(),
                     json=payload,
                 )
                 if res.status_code == 200:
                     data = res.json()
                     break
-                detail = res.json().get("error", {}).get("message", res.text)
+                try:
+                    detail = res.json().get("error", {}).get("message", "Upstream error")
+                except Exception:
+                    detail = "Upstream JSON error"
                 last_error = f"Gemini JSON error ({res.status_code}): {detail}"
                 if res.status_code in (429, 500, 502, 503) and attempt < 2:
                     await asyncio.sleep(1.5 * (attempt + 1))
@@ -222,7 +238,8 @@ async def generate_json(system_prompt: str, user_prompt: str) -> dict:
     except LLMError:
         raise
     except (httpx.HTTPError, ValueError) as exc:
-        raise LLMError(f"LLM JSON request failed: {exc}") from exc
+        logger.warning("LLM JSON request error: %s", type(exc).__name__)
+        raise LLMError("AI planner service temporarily unreachable. Please try again.") from exc
 
     if data is None:
         raise LLMError(last_error or "Gemini JSON request failed after retries.")
@@ -285,16 +302,16 @@ async def generate_vision_json(
             for attempt in range(3):
                 res = await client.post(
                     url,
-                    params={"key": settings.gemini_api_key},
+                    headers=_gemini_headers(),
                     json=payload,
                 )
                 if res.status_code == 200:
                     data = res.json()
                     break
                 try:
-                    detail = res.json().get("error", {}).get("message", res.text)
+                    detail = res.json().get("error", {}).get("message", "Upstream error")
                 except Exception:
-                    detail = res.text
+                    detail = "Upstream Vision error"
                 last_error = f"Gemini Vision error ({res.status_code}): {detail}"
                 if res.status_code in (429, 500, 502, 503) and attempt < 2:
                     await asyncio.sleep(1.5 * (attempt + 1))
@@ -303,7 +320,8 @@ async def generate_vision_json(
     except LLMError:
         raise
     except (httpx.HTTPError, ValueError) as exc:
-        raise LLMError(f"Vision LLM request failed: {exc}") from exc
+        logger.warning("Vision LLM request error: %s", type(exc).__name__)
+        raise LLMError("AI Vision service temporarily unreachable. Please try again.") from exc
 
     if data is None:
         raise LLMError(last_error or "Gemini Vision request failed after retries.")

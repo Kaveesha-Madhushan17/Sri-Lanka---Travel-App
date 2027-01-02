@@ -3,6 +3,7 @@
 Swappable: if you switch embedding providers later, only this module changes.
 """
 
+import logging
 from typing import Literal
 
 import httpx
@@ -10,6 +11,12 @@ import httpx
 from app.core.config import settings
 
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+logger = logging.getLogger(__name__)
+
+
+def _gemini_headers() -> dict[str, str]:
+    """Send Gemini API key via header so it never appears in query strings or error traces."""
+    return {"x-goog-api-key": settings.gemini_api_key}
 
 
 class EmbeddingError(Exception):
@@ -40,18 +47,22 @@ async def embed_text(
         async with httpx.AsyncClient(timeout=30.0) as client:
             res = await client.post(
                 url,
-                params={"key": settings.gemini_api_key},
+                headers=_gemini_headers(),
                 json=payload,
             )
             if res.status_code != 200:
-                detail = res.json().get("error", {}).get("message", res.text)
+                try:
+                    detail = res.json().get("error", {}).get("message", "Upstream error")
+                except Exception:
+                    detail = "Upstream embedding error"
                 raise EmbeddingError(f"Gemini embedding error ({res.status_code}): {detail}")
             values = res.json()["embedding"]["values"]
             return [float(v) for v in values]
     except EmbeddingError:
         raise
     except (httpx.HTTPError, KeyError, ValueError) as exc:
-        raise EmbeddingError(f"Embedding request failed: {exc}") from exc
+        logger.warning("Embedding request error: %s", type(exc).__name__)
+        raise EmbeddingError("Embedding service temporarily unreachable. Please try again.") from exc
 
 
 async def embed_documents(
@@ -87,17 +98,21 @@ async def embed_documents(
                 }
                 res = await client.post(
                     url,
-                    params={"key": settings.gemini_api_key},
+                    headers=_gemini_headers(),
                     json=payload,
                 )
                 if res.status_code != 200:
-                    detail = res.json().get("error", {}).get("message", res.text)
+                    try:
+                        detail = res.json().get("error", {}).get("message", "Upstream error")
+                    except Exception:
+                        detail = "Upstream batch embedding error"
                     raise EmbeddingError(f"Gemini batch embed error ({res.status_code}): {detail}")
                 embeddings = res.json()["embeddings"]
                 all_vectors.extend([[float(v) for v in item["values"]] for item in embeddings])
     except EmbeddingError:
         raise
     except (httpx.HTTPError, KeyError, ValueError) as exc:
-        raise EmbeddingError(f"Batch embedding request failed: {exc}") from exc
+        logger.warning("Batch embedding request error: %s", type(exc).__name__)
+        raise EmbeddingError("Batch embedding service temporarily unreachable.") from exc
 
     return all_vectors

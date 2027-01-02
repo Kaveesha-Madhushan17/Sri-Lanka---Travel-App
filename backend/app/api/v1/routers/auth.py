@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, get_current_user
@@ -145,7 +145,19 @@ async def refresh(
 
     token_hash = hash_refresh_token(raw_refresh)
     stored = await db.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
-    if stored is None or stored.revoked or stored.expires_at <= datetime.now(UTC):
+    if stored is None or stored.expires_at <= datetime.now(UTC):
+        _clear_auth_cookies(response)
+        raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
+
+    if stored.revoked:
+        # Refresh-token reuse detection (OWASP): replay of an already-rotated token
+        # indicates possible theft, so revoke ALL active sessions for this user.
+        await db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.user_id == stored.user_id, RefreshToken.revoked.is_(False))
+            .values(revoked=True)
+        )
+        await db.commit()
         _clear_auth_cookies(response)
         raise HTTPException(status_code=401, detail="Invalid or expired refresh token")
 
@@ -252,6 +264,7 @@ async def google_callback(
 
     google_id = info.get("sub")
     email = (info.get("email") or "").lower().strip()
+    email_verified = info.get("email_verified") is True
     display_name = info.get("name") or email.split("@")[0]
     if not google_id or not email:
         raise HTTPException(status_code=400, detail="Google profile missing required fields")
@@ -260,6 +273,11 @@ async def google_callback(
     if user is None:
         user = await db.scalar(select(User).where(User.email == email))
         if user is not None:
+            if not email_verified:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Google account email must be verified before linking to an existing account",
+                )
             user.google_id = google_id
         else:
             user = User(

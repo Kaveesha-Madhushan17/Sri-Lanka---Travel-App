@@ -85,6 +85,22 @@ class Settings(BaseSettings):
     def pinecone_configured(self) -> bool:
         return bool(self.pinecone_api_key and (self.pinecone_index_host or self.pinecone_index_name))
 
+    def validate_production_security(self) -> None:
+        """Fail fast at startup if insecure dev defaults are left enabled in production."""
+        if self.environment.lower() in ("development", "dev", "test"):
+            return
+        if (
+            self.jwt_secret_key == "dev-insecure-change-me-in-production-32bytes"
+            or len(self.jwt_secret_key) < 32
+        ):
+            raise RuntimeError(
+                "Insecure JWT_SECRET_KEY in production! Set a random secret of at least 32 characters."
+            )
+        if not self.cookie_secure:
+            raise RuntimeError(
+                "COOKIE_SECURE must be true in production so auth cookies only travel over HTTPS."
+            )
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -17,6 +17,7 @@ import {
   getGoogleLoginUrl,
   loginUser,
 } from "@/lib/api/client";
+import { safeInternalPath } from "@/lib/utils";
 
 function LoginForm() {
   const router = useRouter();
@@ -45,7 +46,7 @@ function LoginForm() {
       await setUserDirect(user);
       success(`Welcome back, ${user.display_name}!`, "You are now signed in.");
       const nextPath = searchParams.get("next");
-      router.push(nextPath && nextPath.startsWith("/") ? nextPath : "/my-trips");
+      router.push(safeInternalPath(nextPath, "/my-trips"));
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Login failed. Please try again.";
       setError(msg);

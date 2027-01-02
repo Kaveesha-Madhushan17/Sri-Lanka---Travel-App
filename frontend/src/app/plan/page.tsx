@@ -57,6 +57,7 @@ import {
 } from "@/lib/api/client";
 import { DAY_COLORS, MONTHS } from "@/lib/constants";
 import { exportItineraryBrochurePdf } from "@/lib/export-itinerary-pdf";
+import { safeExternalUrl } from "@/lib/utils";
 
 const ItineraryMap = dynamic(() => import("@/components/itinerary-map"), {
   ssr: false,
@@ -284,15 +285,17 @@ function DayScheduleCard({
                     {day.stay.stay_type} · Est. ${Math.round(day.stay.price_per_night_usd)}/night
                   </p>
                 </div>
-                <a
-                  href={day.stay.check_live_prices_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-card px-2 py-1 text-[11px] font-medium text-primary hover:bg-accent"
-                >
-                  Live rates
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                {safeExternalUrl(day.stay.check_live_prices_url) && (
+                  <a
+                    href={safeExternalUrl(day.stay.check_live_prices_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-card px-2 py-1 text-[11px] font-medium text-primary hover:bg-accent"
+                  >
+                    Live rates
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             </div>
           ) : (
@@ -1408,15 +1411,17 @@ export default function PlanTripPage() {
                             <span className="text-sm font-bold text-primary">
                               ${Math.round(stay.price_per_night_usd)}/night
                             </span>
-                            <a
-                              href={stay.check_live_prices_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-[11px] font-medium text-primary hover:bg-accent"
-                            >
-                              Live rates
-                              <ExternalLink className="h-3 w-3" />
-                            </a>
+                            {safeExternalUrl(stay.check_live_prices_url) && (
+                              <a
+                                href={safeExternalUrl(stay.check_live_prices_url)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-[11px] font-medium text-primary hover:bg-accent"
+                              >
+                                Live rates
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
                           </div>
                         </div>
                       );

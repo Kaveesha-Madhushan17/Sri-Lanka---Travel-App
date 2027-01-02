@@ -43,6 +43,8 @@ WMO_WEATHER_CODES: dict[int, tuple[str, str]] = {
 }
 
 # In-memory cache: {(rounded_lat, rounded_lng): (expires_at_monotonic, WeatherOut)}
+# Bounded by MAX_WEATHER_CACHE_ENTRIES so random coordinate requests cannot exhaust memory.
+MAX_WEATHER_CACHE_ENTRIES = 500
 _weather_cache: dict[tuple[float, float], tuple[float, WeatherOut]] = {}
 
 
@@ -120,6 +122,15 @@ async def get_current_weather(lat: float, lng: float) -> WeatherOut:
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise WeatherUpstreamError(f"Unexpected Open-Meteo fields: {exc}") from exc
+
+    # Prune expired entries and enforce bounded cache size before inserting.
+    if len(_weather_cache) >= MAX_WEATHER_CACHE_ENTRIES:
+        expired = [k for k, (exp, _) in _weather_cache.items() if now >= exp]
+        for k in expired:
+            _weather_cache.pop(k, None)
+        if len(_weather_cache) >= MAX_WEATHER_CACHE_ENTRIES:
+            oldest_key = next(iter(_weather_cache))
+            _weather_cache.pop(oldest_key, None)
 
     _weather_cache[key] = (now + WEATHER_CACHE_TTL_SECONDS, weather)
     return weather

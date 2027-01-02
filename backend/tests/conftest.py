@@ -17,7 +17,7 @@ from sqlalchemy.pool import NullPool
 
 import app.models  # noqa: F401
 from app.core.config import settings
-from app.core.rate_limit import auth_rate_limiter
+from app.core.rate_limit import reset_all_rate_limiters
 from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
@@ -292,7 +292,7 @@ async def _override_get_db():
 
 @pytest.fixture
 def client():
-    auth_rate_limiter.reset()
+    reset_all_rate_limiters()
     app.dependency_overrides[get_db] = _override_get_db
     with TestClient(app) as c:
         yield c

@@ -35,6 +35,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ItineraryDay, SharedItineraryOut } from "@/lib/api/client";
 import { DAY_COLORS, MONTHS } from "@/lib/constants";
 import { exportItineraryBrochurePdf } from "@/lib/export-itinerary-pdf";
+import { safeExternalUrl } from "@/lib/utils";
 
 const ItineraryMap = dynamic(() => import("@/components/itinerary-map"), {
   ssr: false,
@@ -153,15 +154,17 @@ function SharedDayCard({
                     {day.stay.stay_type} · Est. ${Math.round(day.stay.price_per_night_usd)}/night
                   </p>
                 </div>
-                <a
-                  href={day.stay.check_live_prices_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-card px-2 py-1 text-[11px] font-medium text-primary hover:bg-accent"
-                >
-                  Live rates
-                  <ExternalLink className="h-3 w-3" />
-                </a>
+                {safeExternalUrl(day.stay.check_live_prices_url) && (
+                  <a
+                    href={safeExternalUrl(day.stay.check_live_prices_url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-card px-2 py-1 text-[11px] font-medium text-primary hover:bg-accent"
+                  >
+                    Live rates
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             </div>
           ) : (
@@ -686,15 +689,17 @@ export function SharedTripView({ shared }: { shared: SharedItineraryOut }) {
                         <p className="capitalize text-muted-foreground">
                           {d.stay!.town} · {d.stay!.stay_type}
                         </p>
-                        <a
-                          href={d.stay!.check_live_prices_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 pt-1 font-medium text-primary hover:underline"
-                        >
-                          Check live rates
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
+                        {safeExternalUrl(d.stay!.check_live_prices_url) && (
+                          <a
+                            href={safeExternalUrl(d.stay!.check_live_prices_url)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 pt-1 font-medium text-primary hover:underline"
+                          >
+                            Check live rates
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        )}
                       </CardContent>
                     </Card>
                   ))}

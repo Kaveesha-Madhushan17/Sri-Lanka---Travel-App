@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.content import ORMModel, RegionBrief
 
@@ -58,6 +58,14 @@ class DayStay(BaseModel):
     latitude: float | None = None
     longitude: float | None = None
     check_live_prices_url: str
+
+    @field_validator("check_live_prices_url")
+    @classmethod
+    def validate_http_url(cls, value: str) -> str:
+        clean = value.strip()
+        if not (clean.startswith("https://") or clean.startswith("http://")):
+            raise ValueError("check_live_prices_url must be an http:// or https:// URL")
+        return clean
 
 
 class ItineraryDay(BaseModel):

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai.rag import stream_rag_answer
 from app.core.config import settings
+from app.core.rate_limit import ai_rate_limiter
 from app.db.session import get_db
 from app.models import KnowledgeChunk
 
@@ -45,7 +46,7 @@ async def chat_status(db: AsyncSession = Depends(get_db)) -> ChatStatusOut:
     )
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(ai_rate_limiter)])
 async def chat(body: ChatRequest, db: AsyncSession = Depends(get_db)):
     """Stream an AI Concierge answer using Server-Sent Events (SSE)."""
     return StreamingResponse(

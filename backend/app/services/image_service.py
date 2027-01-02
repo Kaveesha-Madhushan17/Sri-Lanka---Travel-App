@@ -37,19 +37,35 @@ def _cloudinary_signature(params: dict[str, str], api_secret: str) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
+def detect_image_mime(file_bytes: bytes) -> str | None:
+    """Verify actual binary file header signatures (magic bytes) for JPEG, PNG, and WebP."""
+    if file_bytes.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if file_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if len(file_bytes) >= 12 and file_bytes[:4] == b"RIFF" and file_bytes[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
 async def upload_image(
     file_bytes: bytes,
     filename: str,
     content_type: str,
     folder: str = "tour-sri",
 ) -> UploadedImage:
-    """Validate and upload an image to Cloudinary, returning (public_id, secure_url)."""
+    """Validate (size + Content-Type + magic bytes) and upload an image to Cloudinary."""
     if content_type not in ALLOWED_CONTENT_TYPES:
         raise ImageServiceError("Only JPEG, PNG, and WebP images are supported.")
     if not file_bytes:
         raise ImageServiceError("Uploaded image file is empty.")
     if len(file_bytes) > MAX_IMAGE_BYTES:
         raise ImageServiceError("Image exceeds the 5 MB size limit.")
+    verified_mime = detect_image_mime(file_bytes)
+    if verified_mime is None:
+        raise ImageServiceError(
+            "File contents do not match a valid JPEG, PNG, or WebP image."
+        )
 
     if not settings.cloudinary_configured:
         raise ImageServiceError(
